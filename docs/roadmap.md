@@ -77,6 +77,10 @@ H2 before the next. 0.9, the first public release, is out.
 2. USB DAC tested with Windows and Linux
 3. More H2 versions: V1.9 to V2.2, and the AIGO Eros Q and Surfans F20,
    once their makers' firmware files are checked for the way back
+4. The way back without a download: at its first start, Lossless OS saves
+   the player's own factory bootloader (the start of its flash, about
+   350 KB) to the card, and uninstalling puts that back. Only HiFi
+   Walker's bootloader is replaced on install, so it's all that's needed
 
 ## After version 1
 

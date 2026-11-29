@@ -28,6 +28,13 @@ Also:
   to format it, and your music stays where it is.
 - **Battery at 30% or more**, or the player plugged in.
 - **A cable that carries data**, not one for charging only.
+- **Your own copy of the way back.** Download HiFi Walker's
+  `H2-Firmware-V2.3.upt` from their
+  [download page](https://hifiwalker.com/pages/download) now and keep it
+  on your computer, even if you never use it. It's what puts the original
+  firmware back ([Uninstall](#uninstall)), and Lossless OS can't share it:
+  it's HiFi Walker's. If their page ever goes away, any copy you find can
+  be checked against the size and SHA-256 under Uninstall.
 
 ## Before you start: what could go wrong
 

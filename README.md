@@ -38,7 +38,13 @@ tested on, the way back to the original firmware included. The AIGO Eros
 Q and the Surfans F20 are the same player under other names, but their way
 back hasn't been checked yet, so for those, wait for a later release.
 
-Then:
+Then download HiFi Walker's `H2-Firmware-V2.3.upt` from their
+[download page](https://hifiwalker.com/pages/download) and keep it on
+your computer. It's the way back to the original firmware
+([Uninstall](#uninstall)), it's HiFi Walker's to share, not ours, and
+it's best to have it before you need it.
+
+To install:
 
 1. Download the zip from the
    [releases](https://github.com/bobbydotdesign/lossless-os/releases).

@@ -49,11 +49,28 @@ Then:
 [docs/install.md](docs/install.md) has the details, and what could go
 wrong, plainly. Read it before you start.
 
-Changed your mind? Copy HiFi Walker's own firmware update to the card as
-`update.upt`, switch on holding Vol+, and the player is back the way it
-came. Your music stays where it is. If a player ever won't start at all,
-the chip has a rescue mode that can't be erased:
-[docs/rescue.md](docs/rescue.md).
+## Uninstall
+
+To go back to HiFi Walker's original firmware:
+
+1. Download `H2-Firmware-V2.3.upt` from
+   [HiFi Walker's download page](https://hifiwalker.com/pages/download).
+2. Plug the player in, copy the file to the top of its card, and rename it
+   `update.upt`.
+3. Charge the player to 30% or more, or leave it plugged in.
+4. Switch the player off. Hold Vol+ while switching it on. The screen says
+   "Installing the bootloader...", then "The original bootloader is back.
+   Restarting...", and the original firmware starts.
+
+Your music stays where it is. Lossless OS leaves a hidden `.lossless`
+folder on the card (its settings, pairings and library list), and the
+`Lossless` folder if you kept it; delete them from a computer if you
+like. The player shows these steps too, in **Settings > About > Uninstall
+Lossless OS**. [docs/install.md](docs/install.md#uninstall) has the file's
+size and SHA-256.
+
+If a player ever won't start at all, the chip has a rescue mode that
+can't be erased: [docs/rescue.md](docs/rescue.md).
 
 ## What's in it
 

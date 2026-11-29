@@ -6,8 +6,16 @@ CONTRIBUTING.md, "Code from others").
 
 Sources: **FW** = existing open-source firmware for this player (read for
 facts only). **PM** = Ingenic X1000 programming manual. **H2** = seen on
-our own player. **BIN** = the player's factory bootloader and update
-files, read as data. **Ours** = our own bootloader's code, in `boot/`.
+our own player (a hardware revision 4 H2 on V2.3). **BIN** = the player's
+original firmware, read as data: its factory bootloader, and the kernel
+and system in HiFi Walker's update file. **Ours** = our own code: the
+bootloader in `boot/`, or Lossless OS where a file is named. Other
+sources (datasheets, specifications) are named where they're used.
+
+On the player: tests 1 to 3 are the bring-up programs in `tests/`
+(`h2-first-light`, `h2-diagnostics`, `h2-buttons`); later tests and the
+Bluetooth runs (1 to 16) were early builds of Lossless OS, in October
+2026. Dates are when a fact was seen.
 
 ## Chip and memory
 
@@ -102,10 +110,13 @@ general exception entry at `0x80000180`; `soc/ingenic/x1000/soc.c`
 flushes that copy out of the caches. All interrupts come through that
 entry.
 
-Elsewhere in this file, what "the bootloader" left set up (the
-backlight's PWM, counter 2, the key pins, the power chip) was seen under
-the third-party bootloader the player ran before ours. Check those
-against ours before relying on them.
+Some facts below were first seen under the third-party bootloader the
+player ran before ours. Where Lossless OS meets what a bootloader left,
+it's been checked against ours (2026-11-29): counter 2 (ours starts it
+the same way, and Lossless OS restarts it if not), the backlight (ours
+leaves it off, so Lossless OS sets up its PWM), the key pins (inputs as
+they are, nothing sets them up) and the power chip (ours turns on every
+supply; see "Power" for the rest).
 
 ## Caches
 
@@ -152,8 +163,10 @@ Source: FW.
 Driven as a plain GPIO output it is either full brightness or off. As PWM
 (TCU timer 0, see "PWM" under Bluetooth), the existing firmware uses a 30 us period and
 sets brightness by the share of it the pin is high (its default is 70 of
-255). Lossless OS keeps whatever level the bootloader left as "normal" and
-dims from there (`platform/h2/h2_backlight.c`).
+255). Lossless OS keeps whatever PWM level a bootloader left as "normal"
+and dims from there; ours leaves PC25 a plain output, so Lossless OS
+sets up the PWM itself, with full brightness as "normal"
+(`platform/h2/h2_backlight.c`).
 
 ## Screen
 
@@ -169,8 +182,9 @@ dims from there (`platform/h2/h2_backlight.c`).
 | DMA descriptor | 8 words: next, source, frame id, command, offset size, page width, count, frame size | FW |
 | Frame descriptor | Frame size word = `(width - 1) | (height - 1) << 12` | FW |
 
-The bootloader chains two descriptors in a loop: a "write memory" command,
-then the frame. Following `LCD_DA` finds the frame and its source buffer.
+A bootloader that leaves the screen running (the earlier one did; ours
+doesn't) chains two descriptors in a loop: a "write memory" command, then
+the frame. Following `LCD_DA` finds the frame and its source buffer.
 Each `DMA_START` sends the frame once: the existing firmware's screen update waits for
 the frame in progress to end (`LCD_STATE` EOF, then `LCD_MSTATE` not busy),
 copies the new picture into the buffer and starts a transfer again (FW,
@@ -184,7 +198,7 @@ redraw fixes that.
 | Register | Address | Use |
 |---|---|---|
 | `OST_CTRL` | `0xb2000000` | bits 1:0 timer 1 prescale, bits 3:2 counter 2 prescale (0 = /1, 1 = /4, 2 = /16) |
-| `OST_ENABLE` | `0xb2000004` | bit 0 timer 1, bit 1 counter 2; set at `+0x30` (`0xb2000034`), clear at `+0x34` |
+| `OST_ENABLE` | `0xb2000004` | bit 0 timer 1, bit 1 counter 2; set at `0xb2000034`, clear at `0xb2000038` |
 | `OST_CLEAR` | `0xb2000008` | bit 1 zeroes counter 2 |
 | `OST_1FLG` | `0xb200000c` | timer 1 reached its compare value; write 0 to acknowledge |
 | `OST_1MSK` | `0xb2000010` | 1 = timer 1 interrupt masked |
@@ -193,8 +207,9 @@ redraw fixes that.
 | `OST_2CNTH` / `OST_2CNTL` | `0xb200001c` / `0xb2000020` | counter 2, 64 bits |
 | `OST_2CNTHB` | `0xb2000024` | high half, latched when the low half is read |
 
-Both run from the 24 MHz crystal. The bootloader starts counter 2 at
-/4 (6 MHz) and leaves it running. The existing firmware's tick is timer 1 at /16 (1.5 MHz)
+Both run from the 24 MHz crystal. Our bootloader starts counter 2 at /4
+(6 MHz) and leaves it running (`boot/common/nand.c`), as the earlier one
+did; Lossless OS starts it that way itself if it isn't. The existing firmware's tick is timer 1 at /16 (1.5 MHz)
 with the compare value set for the tick length, acknowledged by writing 0 to
 `OST_1FLG`. Our system timer (`soc/ingenic/x1000/ost_timer.c`) does the same
 at 1000 ticks a second and counts cycles on counter 2.
@@ -232,8 +247,9 @@ Source: FW.
 ## Buttons and wheel
 
 Every button pulls its pin low while pressed. Pin levels are read from
-`PIN` (`+0x00`) of the port's GPIO registers. The bootloader leaves them
-set up as inputs.
+`PIN` (`+0x00`) of the port's GPIO registers. Nothing sets the pins up:
+they read correctly as inputs as they are, under our bootloader and the
+earlier one (H2).
 
 | Button | Pin |
 |---|---|
@@ -349,13 +365,13 @@ the DAC's volume; we send 24 bits (bit-perfect).
 | Telling them apart | Register `0x03` is the chip ID: `0x4a` AXP2101, `0x03` AXP192 | X-Powers datasheets; H2 (test 3: `0x4a`, read over our I2C driver) |
 | Switch off, AXP2101 | Set bit 0 of register `0x10` | FW; H2 (test 3: switched off) |
 | Switch off, AXP192 | Set bit 7 of register `0x32` | FW |
-| Battery, AXP2101 | Registers `0x34`-`0x35`: 14 bits, 1 mV each (ADC channel on in `0x30` bit 0, which the bootloader sets); percentage in `0xa4` | FW; H2 (test 3: 4.29 V, 100%) |
+| Battery, AXP2101 | Registers `0x34`-`0x35`: 14 bits, 1 mV each (ADC channel on in `0x30` bit 0; it's on as the player starts, and neither our bootloader nor Lossless OS sets it); percentage in `0xa4` | FW; H2 (test 3: 4.29 V, 100%) |
 | Charging, AXP2101 | Register `0x01` bits 6:5: 0 full, 1 charging, 2 discharging; register `0x00` bit 5: USB power present | FW |
 | Charger, AXP2101 | `0x01` bits 2:0 the phase (trickle, pre-charge, constant current, constant voltage, done, not charging); `0x18` bit 1 charger on, bit 3 gauge on; `0x61` pre-charge current, 25 mA steps; `0x62` charge current (4-8: 100-200 mA in 25 mA steps, 9-16: 300 mA-1 A in 100 mA steps); `0x63` end-of-charge current, 25 mA steps, bit 4 on; `0x64` full voltage (1-5: 4.0, 4.1, 4.2, 4.35, 4.4 V); `0x15` bits 3:0 the USB input's voltage limit (3.88 V + 80 mV steps; 0110b 4.36 V), `0x16` bits 2:0 its current limit (100, 500, 900, 1000, 1500, 2000 mA; chip default 1500 mA). The charger is 100 mA-1 A, linear; with too little from USB it lowers the charge current, down to 0. Slow charging: the constant-voltage phase, an input limit, or the charge current setting; a percentage jumping from 80-something to 100 means a wrong full voltage | X-Powers AXP2101 datasheet V1.0, brief and design guide V1.0 |
 | Charging, H2 | Found at power-on: 100 mA charge (`0x62` 04), 500 mA input limit (`0x16` 01), full 4.35 V (`0x64` 04), input voltage limit 4.36 V (`0x15` 06): 33% to 45% in 73 minutes, about 10 hours to full. Set at start-up: 700 mA charge. The input limit follows the source: 500 mA on a computer (what the player asks for, bus powered, 500 mA) and until the source is known; 1.5 A on a charger, once 3 s pass after the cable comes in with no bus reset. The rest as found. HiFi Walker: 1500 mAh battery, about 3 hours to full from 5 V / 2 A | H2 (power report, 2026-10-30); HiFi Walker |
-| Power report | `/.lossless/logs/power.txt`, written when the card goes to the computer: the registers above once a minute for the last four hours. Read only | ours |
-| Power key, AXP2101 | Register `0x27` bits 1:0, how long Power must be held to switch on (the bootloader sets 1 s) | FW |
-| Forced off | Holding Power switches off in hardware; exact time to confirm | H2 (test 1 worked; time not measured) |
+| Power report | `/.lossless/logs/power.txt`, written when the card goes to the computer: the registers above once a minute for the last four hours. Read only | Ours |
+| Power key, AXP2101 | Register `0x27` bits 1:0, how long Power must be held to switch on (the earlier bootloader set 1 s; ours leaves it as the chip has it) | FW; Ours |
+| Forced off | Holding Power switches off in hardware | H2 (test 1; how long it takes not measured) |
 
 ## Bluetooth
 
@@ -365,14 +381,14 @@ module, on UART0, speaking standard HCI over H4.
 | Fact | Value | Source |
 |---|---|---|
 | Serial pins | PC10 RX, PC11 TX, PC12 CTS, PC13 RTS, function 0 | FW |
-| Power | The module's supply is the power chip's ALDO3 (3.3 V; reg `0x90` bit 2, on from the bootloader). The original firmware turns it on after the start pin rises and never drives PC22; we still set PC22 high, as before (the FW name for it is `BT_PWR`), harmlessly | stock firmware (kernel board code); FW |
+| Power | The module's supply is the power chip's ALDO3 (3.3 V; reg `0x90` bit 2, on from our bootloader, which turns on every supply: `boot/stage1/power.c`). The original firmware turns it on after the start pin rises and never drives PC22; we still set PC22 high, as before (the FW name for it is `BT_PWR`), harmlessly | BIN (kernel board code); FW |
 | Start | PC18 `BT_REG_ON` on hardware revision 4 (PC19 before): low, then high to start the core; give it 200 ms | FW; H2 (runs 6-16) |
-| Wake pins | PC19 `HOST_WAKE_BT` output, held low here (no sleep modes; the original firmware sets it high and uses the chip's low power mode); PC20 `BT_WAKE_HOST` input, unused | FW; stock firmware; H2 (run 6) |
-| Sleep clock | PB26, function 0: the X1000's own 32.768 kHz output (`rtc32k`, from the RTC's crystal), on 10 ms or more before the start pin rises, off again with the chip. Left as a plain input, the chip didn't start at all while a USB cable was in (from a charger or a computer alike; fine on battery). Earlier builds made a 32.768 kHz PWM on PC26, the DAC's I2C data line, which doesn't reach the chip | stock firmware (kernel `rtc32k`); X1000 data sheet (pin list); H2 (2026-11-02) |
-| Patch | Read from `/.lossless/bluetooth/BCM4343A1.hcd`. The stock firmware's is AzureWave's build 0122 for this module (26 MHz), at `/lib/firmware/BCM4343A1_001.002.009.0122.0538.hcd` in its system partition (flash 0x1000000, UBI with UBIFS inside; V2.3: 35,421 bytes, SHA-256 `9873217a...4ba64972`). Lossless OS copies it from there to the card at its first start, reading the flash only (`app/stockfw.c`; tested on an H2 2026-11-26: copied, paired, played); Infineon's own build 0153 for AzureWave 26 MHz modules (`bluetooth-freertos`, AW-CU427-P, same board-settings record) works too: pairs, plays, buttons work; range not yet compared with the stock patch (docs/install.md, Bluetooth). Until patched the chip answers only HCI Reset and Broadcom's download commands | H2 (runs 1-6; Infineon 0153 tested 2026-10-28); stock firmware (`brcm_patchram_plus` in `/usr/bin/bt_init`) |
+| Wake pins | PC19 `HOST_WAKE_BT` output, held low here (no sleep modes; the original firmware sets it high and uses the chip's low power mode); PC20 `BT_WAKE_HOST` input, unused | FW; BIN; H2 (run 6) |
+| Sleep clock | PB26, function 0: the X1000's own 32.768 kHz output (`rtc32k`, from the RTC's crystal), on 10 ms or more before the start pin rises, off again with the chip. Left as a plain input, the chip didn't start at all while a USB cable was in (from a charger or a computer alike; fine on battery). Earlier builds made a 32.768 kHz PWM on PC26, the DAC's I2C data line, which doesn't reach the chip | BIN (kernel `rtc32k`); X1000 data sheet (pin list); H2 (2026-11-02) |
+| Patch | Read from `/.lossless/bluetooth/BCM4343A1.hcd`. The original firmware's is AzureWave's build 0122 for this module (26 MHz), at `/lib/firmware/BCM4343A1_001.002.009.0122.0538.hcd` in its system partition (flash 0x1000000, UBI with UBIFS inside; V2.3: 35,421 bytes, SHA-256 `9873217a...4ba64972`). Lossless OS copies it from there to the card at its first start, reading the flash only (`app/stockfw.c`; tested on an H2 2026-11-26: copied, paired, played); Infineon's own build 0153 for AzureWave 26 MHz modules (`bluetooth-freertos`, AW-CU427-P, same board-settings record) works too: pairs, plays, buttons work; range not yet compared with the original firmware's patch (docs/install.md, Bluetooth). Until patched the chip answers only HCI Reset and Broadcom's download commands | H2 (runs 1-6; Infineon 0153 tested 2026-10-28); BIN (`brcm_patchram_plus` in `/usr/bin/bt_init`) |
 | Patch steps | At 115200 baud: Reset (`0x0c03`), Download Minidriver (`0xfc2e`), wait 50 ms, then each record of the file as a command (2-byte opcode, 1-byte length, data) waiting for its Command Complete, then wait 250 ms (the chip restarts) and Reset again | H2 (runs 7-16) |
-| Speed | Broadcom Update UART Baud Rate (`0xfc18`, 6 bytes: two zero bytes, then the rate, least significant first) to 3,000,000; after its Command Complete, wait 20 ms and switch the UART | H2 (runs 7-16); stock firmware (`--baudrate 3000000`) |
-| Flow control | RTS/CTS in hardware, needed at 3 Mbaud | stock firmware; FW |
+| Speed | Broadcom Update UART Baud Rate (`0xfc18`, 6 bytes: two zero bytes, then the rate, least significant first) to 3,000,000; after its Command Complete, wait 20 ms and switch the UART | H2 (runs 7-16); BIN (`--baudrate 3000000`) |
+| Flow control | RTS/CTS in hardware, needed at 3 Mbaud | BIN; FW |
 
 ### UART
 
@@ -461,7 +477,7 @@ a 16-bit UTMI+ PHY inside the X1000.
 | Interrupt | INTC bank 0 bit 21; nothing to acknowledge at the INTC (clearing the controller's status clears it) | FW |
 | Cable | PD3, input with its pull resistor off (PDPENS), high while a cable is in (computer or charger); polled, 200 ms settle. With the pull on it reads high with no cable too (H2, 2026-11-01) | FW; H2 |
 | Also on the cable | AXP2101 register `0x00` bit 5: USB power present | FW |
-| USB-C chip | TCS1421, set by two pins only: CFG1 PB30, CFG0 PD5 (hardware revision 4; PD5 is Back on revisions 1 to 3). Modes (CFG1, CFG0): Sink 0,0; Source 0,1; StrongDRP 1,0; NormalDRP 1,1. The original firmware sets NormalDRP at start, CFG1 first, 5 ms after each, and never changes it; so do we. Left as inputs, a start from the cable left the player unseen by the computer until it was plugged in again. (FW sets both low.) | stock firmware (kernel `usb_tcs1421_gpio`); FW; H2 (2026-11-02) |
+| USB-C chip | TCS1421, set by two pins only: CFG1 PB30, CFG0 PD5 (hardware revision 4; PD5 is Back on revisions 1 to 3). Modes (CFG1, CFG0): Sink 0,0; Source 0,1; StrongDRP 1,0; NormalDRP 1,1. The original firmware sets NormalDRP at start, CFG1 first, 5 ms after each, and never changes it; so do we. Left as inputs, a start from the cable left the player unseen by the computer until it was plugged in again. (FW sets both low.) | BIN (kernel `usb_tcs1421_gpio`); FW; H2 (2026-11-02) |
 | Host-mode VBUS | PB25, output low (we never use host mode) | FW |
 | ID pin | not used | FW |
 | Controller speed setting | GUSBCFG: 16-bit PHY (bit 3), turnaround 5 (bits 13:10); DCFG high speed | FW |
@@ -495,10 +511,11 @@ configuration registers (`GSNPSID`, `GHWCFG1` to `4`) in
 ### Mass storage
 
 The computer only counts as there once it resets the bus (a charger never
-does). Everything using the card stops, the file system is unmounted, the
-card is given to the computer, and a full-screen "USB" page stays up until
-the cable comes out; then the card is mounted again. Source: FW
-(`firmware/usb.c`, `usb_screen.c`).
+does; FW). Then, in Lossless OS: everything using the card stops, the file
+system is unmounted, the card is given to the computer as a USB drive
+(`platform/h2/usb_msc.c`), and a full-screen page stays up until the
+computer ejects it, lets it go, or the cable comes out; then the card is
+mounted again (Ours, `app/app.c`).
 
 ### As a sound card (USB DAC)
 
@@ -513,7 +530,7 @@ on are the USB Audio 2.0 specification's and the controller's:
 | Isochronous endpoints | DIEPCTL / DOEPCTL type 1; each packet is for an even or odd microframe (set even / set odd, bits 28 / 29), which must match the frame number in DSTS (bits 8 to 21) when it goes | FW, USB 2.0 §5.6 |
 | Missed packets | GINTSTS bit 20 (an IN packet not sent in its microframe) and bit 21 (an OUT one not received): the endpoint is set up again for the next | FW |
 | Formats | 16-bit in 2 bytes, 24-bit in 4 (left justified), 32-bit in 4; 44.1 to 384 kHz | USB Audio 2.0 Formats §2.3.1 |
-| IDs | vendor `0x1209` (pid.codes, for open-source hardware), product `0x0002` (pid.codes' test ID until we have our own) | pid.codes |
+| IDs | vendor `0x1209` (pid.codes, for open-source hardware), product `0x0001` (pid.codes' test ID until we have our own) | pid.codes |
 | Feedback endpoint | asked for every 8 microframes (bInterval 4); a NAK event (DIEPINT bit 13) says the computer asked with nothing ready | USB Audio 2.0 §3.16.2.2; the standard DWC2 register layout |
 | Stopping an OUT endpoint | only under a global OUT NAK (DCTL bit 9, wait for GINTSTS bit 7), then EPDIS and wait for EPDISD, then DCTL bit 10 | the standard DWC2 register layout; seen on the player |
 

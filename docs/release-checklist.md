@@ -60,7 +60,7 @@ on GitHub do the work.
       own from its original firmware (`app/stockfw.c`), and install.md
       says where to get one by hand.
 - [x] README: hardware list, install and the way back are current.
-- [ ] `docs/h2-hardware.md` sources are cited for every fact.
+- [x] `docs/h2-hardware.md` sources are cited for every fact.
 - [x] Simulator and all tests build and pass on a clean checkout.
 - [ ] Our own USB vendor and product IDs (pid.codes gives them to open
       source hardware and firmware) in `platform/h2/h2_usb.c`, in place of

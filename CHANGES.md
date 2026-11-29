@@ -12,8 +12,9 @@
   skipping through songs it can't read. Putting it (or another card) back
   reads it again and carries on from Home.
 
-Updating from 0.9: copy the zip's `Lossless` folder to the top of the card
-in place of the old one, switch on, and press Play when it asks to update.
+Updating from 0.9: unzip the release, open the folder that makes, and
+copy its `Lossless` folder to the top of the card in place of the old one.
+Then switch on, and press Play when it asks to update.
 The bootloader is the same as 0.9's, so `update.upt` isn't needed.
 
 ## 0.9

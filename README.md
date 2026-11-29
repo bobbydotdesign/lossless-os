@@ -48,7 +48,9 @@ To install:
 
 1. Download the zip from the
    [releases](https://github.com/bobbydotdesign/lossless-os/releases).
-2. Plug the player in and copy what's in the zip to the top of its card.
+2. Unzip it. Plug the player in, open the folder the zip made, and copy
+   what's inside it (`update.upt` and the `Lossless` folder) to the top of
+   the card. Not the folder itself: the player won't look inside it.
 3. Switch the player on while holding Vol+. It does the rest in a few
    minutes.
 

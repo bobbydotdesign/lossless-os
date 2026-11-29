@@ -97,8 +97,10 @@ there that you mean to install.
    [releases](https://github.com/bobbydotdesign/lossless-os/releases).
 2. Plug the player into your computer with its USB cable. The card shows
    up as a drive called H2.
-3. Copy everything in the zip (`update.upt` and the `Lossless` folder) to
-   the top level of the card. Eject H2 and unplug.
+3. Unzip it, open the folder that makes, and copy what's inside it
+   (`update.upt` and the `Lossless` folder) to the top level of the card,
+   next to your music. Not the unzipped folder itself: the player only
+   looks at the top of the card. Eject H2 and unplug.
 4. Switch the player off. Hold **Vol+** while switching it on, until the
    update starts. Let it finish: the player restarts into Lossless OS.
 
@@ -122,8 +124,9 @@ it again. The `Lossless` folder can be deleted after.
 
 ## Updates
 
-1. Copy the new release's `Lossless` folder to the top level of the card,
-   in place of the old one.
+1. Unzip the new release, open the folder that makes, and copy its
+   `Lossless` folder to the top level of the card, in place of the old one
+   (Replace, when the computer asks).
 2. Switch on as usual. Lossless OS asks **Update to Lossless OS
    ...?** Press **Play** (or **Back** for not now).
 

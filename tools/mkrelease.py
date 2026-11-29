@@ -50,8 +50,9 @@ The card can stay as it is: FAT32 or exFAT.
 
 1. Plug the player into your computer with its USB cable. The card shows
    up as a drive called H2.
-2. Copy everything in this zip (update.upt and the Lossless folder) to the
-   top level of the card. Eject H2 and unplug.
+2. Copy update.upt and the Lossless folder (what's inside the unzipped
+   folder, not the folder itself) to the top level of the card, next to
+   your music. Eject H2 and unplug.
 3. Switch the player off. Hold Vol+ while switching it on, until the update
    starts. Let it finish: the player restarts into Lossless OS.
 

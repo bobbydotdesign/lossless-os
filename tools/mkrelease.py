@@ -29,6 +29,7 @@ SPDX-License-Identifier: Apache-2.0
 import hashlib
 import json
 import os
+import re
 import shutil
 import struct
 import sys
@@ -110,6 +111,17 @@ def update_ok(path):
             and b"erosq_2024" in d)
 
 
+def changes_for(version):
+    """This version's part of CHANGES.md (its "## version" section), or "" """
+    try:
+        with open(os.path.join(ROOT, "CHANGES.md")) as f:
+            text = f.read()
+    except OSError:
+        return ""
+    m = re.search(r"^## %s\n(.*?)(?=^## |\Z)" % re.escape(version), text, re.S | re.M)
+    return m.group(1).strip() if m else ""
+
+
 def main():
     if len(sys.argv) != 2:
         sys.exit("usage: mkrelease.py VERSION")
@@ -159,6 +171,9 @@ def main():
                 "Use at your own risk: it replaces the player's bootloader. Read the install "
                 "guide before you start.\n"
                 % (version, repo, repo))
+        changes = changes_for(version)
+        if changes:
+            f.write("\n## What's new\n\n" + changes + "\n")
 
     # each file in the zip, with its size and SHA-256
     manifest = {"version": version, "player": "HiFi Walker H2", "zip": os.path.basename(zpath),

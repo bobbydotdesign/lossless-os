@@ -1,7 +1,8 @@
 # Roadmap to version 1
 
 Version 1: a player you can hand to someone. Each step is tested on the
-H2 before the next. 0.9, the first public release, is out.
+H2 before the next. 0.9, the first public release, is out, and 0.9.1
+after it.
 
 ## Done (in 0.9)
 
@@ -59,7 +60,7 @@ H2 before the next. 0.9, the first public release, is out.
   24)
 - Published: a fresh public repository, releases built on GitHub
 
-## Done since 0.9 (in the next release)
+## Done in 0.9.1
 
 - A card with no music says so ("No music yet. Copy albums to the card
   from your computer.") instead of empty lists; a card with only music it

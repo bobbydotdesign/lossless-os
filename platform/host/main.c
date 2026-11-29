@@ -129,6 +129,7 @@ static void save_bmp(const char *path)
 }
 
 void los_sim_usb(int s);   /* sys.c */
+void los_sim_card(int s);
 
 static uint32_t key_named(const char *name)
 {
@@ -191,6 +192,8 @@ static int run_script(const char *file, const char *name)
         }
         else if (!strcmp(cmd, "usb"))
             los_sim_usb(atoi(arg));
+        else if (!strcmp(cmd, "card"))
+            los_sim_card(atoi(arg));
         else if (!strcmp(cmd, "vol"))
             los_app_volume(atoi(arg));
         else if (!strcmp(cmd, "key")) {
@@ -242,6 +245,18 @@ static void keys_read(lv_indev_t *indev, lv_indev_data_t *data)
     }
     u_held = u && data->state == LV_INDEV_STATE_PRESSED;
     if (u) {
+        data->key = 0;
+        data->state = LV_INDEV_STATE_RELEASED;
+    }
+    /* C: pull the card out; again: put it back */
+    static bool c_held, card_out;
+    bool c = data->key == 'c' || data->key == 'C';
+    if (c && data->state == LV_INDEV_STATE_PRESSED && !c_held) {
+        card_out = !card_out;
+        los_sim_card(!card_out);
+    }
+    c_held = c && data->state == LV_INDEV_STATE_PRESSED;
+    if (c) {
         data->key = 0;
         data->state = LV_INDEV_STATE_RELEASED;
     }

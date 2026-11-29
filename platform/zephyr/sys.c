@@ -325,6 +325,8 @@ __weak bool los_save_low_memory(const char *path) { (void)path; return false; }
 /* Boards without USB device support */
 __weak enum los_usb los_usb_state(void) { return LOS_USB_NONE; }
 __weak bool los_usb_share(bool on) { return !on; }
+__weak bool los_card_present(void) { return true; }
+__weak bool los_card_mount(bool on) { ARG_UNUSED(on); return true; }
 __weak bool los_usb_dac(bool on) { return !on; }
 __weak bool los_usb_dac_info(unsigned *rate, unsigned *bits) { (void)rate; (void)bits; return false; }
 

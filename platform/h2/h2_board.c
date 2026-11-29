@@ -14,6 +14,7 @@
 #include <zephyr/kernel.h>
 #include <zephyr/fs/fs.h>
 #include <zephyr/storage/disk_access.h>
+#include <zephyr/drivers/sdhc.h>
 #include <zephyr/sys/crc.h>
 #include <zephyr/sys/printk.h>
 #include <ff.h>
@@ -606,12 +607,31 @@ bool h2_card_mount(bool on)
 	int err = fs_mount(&card);
 
 	if (err) {
+		/* A card pulled while a song was reading it isn't fully let go
+		 * (the disk's reference count stays above zero), so mounting
+		 * never starts the card again: let it go fully, and mount again */
+		bool force = true;
+
+		disk_access_ioctl("SD", DISK_IOCTL_CTRL_DEINIT, &force);
+		err = fs_mount(&card);
+	}
+	if (err) {
 		printk("mount: %d\n", err);
 		return false;
 	}
 	away = false;
 	los_writes_enable(writes_were_ok);
 	return true;
+}
+
+bool los_card_present(void)
+{
+	return sdhc_card_present(DEVICE_DT_GET_ONE(ingenic_x1000_msc)) == 1;
+}
+
+bool los_card_mount(bool on)
+{
+	return h2_card_mount(on);
 }
 
 /* Keys */

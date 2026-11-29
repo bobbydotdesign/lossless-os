@@ -66,6 +66,9 @@ H2 before the next. 0.9, the first public release, is out.
   can't play points to Couldn't add
 - Reading the library shows the mark and the albums so far instead of a
   black screen, when it takes a moment (the first start, a big card)
+- Pulling the card out stops playback and says "Card removed" instead of
+  freezing; putting it (or another) back reads it again and carries on
+  from Home
 
 ## Version 1 (left)
 

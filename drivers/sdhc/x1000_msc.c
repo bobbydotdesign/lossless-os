@@ -456,12 +456,19 @@ static int stop_transmission(const struct device *dev)
 	return err;
 }
 
+static int msc_card_present(const struct device *dev);
+
 static int msc_request(const struct device *dev, struct sdhc_command *cmd,
 		       struct sdhc_data *sd)
 {
 	struct msc_data *data = dev->data;
 	int err;
 
+	/* No card in the slot: say so at once, instead of waiting for each
+	 * command to time out (the SD stack retries them) */
+	if (!msc_card_present(dev)) {
+		return -ENODEV;
+	}
 	/* Writes go through (the file system only writes in /.lossless, see
 	 * platform/zephyr/sys.c); erasing stays off: nothing needs it */
 	switch (cmd->opcode) {

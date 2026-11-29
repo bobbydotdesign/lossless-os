@@ -219,6 +219,13 @@ bool los_usb_share(bool on)
     return true;
 }
 
+/* The card, pretended: 0 out, 1 in, 2 in but unreadable (scripts:
+ * "card N"; the window: C takes it out and puts it back) */
+static int sim_card = 1;
+void los_sim_card(int s) { sim_card = s; }
+bool los_card_present(void) { return sim_card != 0; }
+bool los_card_mount(bool on) { return !on || sim_card == 1; }
+
 void los_restart(void) {}
 bool los_save_low_memory(const char *path) { (void)path; return false; }
 

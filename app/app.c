@@ -4440,6 +4440,7 @@ static void write_player_json(void)
  * read the library again and carry on where we were (paused). */
 static lv_obj_t *usb_scr;
 static bool usb_away;        /* the card is the computer's */
+static bool card_gone;       /* the card is out of its slot */
 static bool usb_done;        /* taken back with the cable still in: not again until it's out */
 
 static void usb_open(void)
@@ -4696,6 +4697,35 @@ static void test_start_if_requested(void)
     los_restart();
 }
 
+/* The card back (from a computer, or into its slot): everything read
+ * again, from Home */
+static void card_reload(void)
+{
+    scan_begin("Reading the card...", true);
+    player.album = -1;
+    player.state = 0;
+    queue_len = 0;
+    library_scan(los_music_path());
+    collect_artists();
+    playlists_scan();
+    fav_reload();
+    load_resume();
+    write_player_json();
+    scan_end();
+    if (usb_scr)
+        lv_obj_delete(usb_scr);
+    usb_scr = NULL;
+    depth = 1;                        /* the lists may have changed: from Home */
+    stack[0].selected = 0;
+    show();
+    if (skipped_signature() != skipped_seen) {
+        /* music just copied that it couldn't add: say so now */
+        skipped_seen = skipped_signature();
+        if (library_skipped())
+            push(SCR_SKIPPED, 0);
+    }
+}
+
 static void usb_watch(void)
 {
     enum los_usb u = los_usb_state();
@@ -4721,7 +4751,7 @@ static void usb_watch(void)
         show();                       /* the USB connection row: plugged in or out */
     if (usb_ask_box && u != LOS_USB_COMPUTER)
         usb_ask_close();              /* unplugged before answering */
-    if (u == LOS_USB_COMPUTER && !usb_away && !usb_done && !usb_ask_box) {
+    if (u == LOS_USB_COMPUTER && !usb_away && !usb_done && !usb_ask_box && !card_gone) {
         if (opt.usb == USB_SHARE) {
             usb_share_now();
         } else if (opt.usb == USB_DAC) {
@@ -4739,29 +4769,7 @@ static void usb_watch(void)
         usb_away = false;
         usb_done = u != LOS_USB_NONE;
         test_start_if_requested();
-        scan_begin("Reading the card...", true);
-        player.album = -1;
-        player.state = 0;
-        queue_len = 0;
-        library_scan(los_music_path());
-        collect_artists();
-        playlists_scan();
-        fav_reload();
-        load_resume();
-        write_player_json();
-        scan_end();
-        if (usb_scr)
-            lv_obj_delete(usb_scr);
-        usb_scr = NULL;
-        depth = 1;                    /* the lists may have changed: from Home */
-        stack[0].selected = 0;
-        show();
-        if (skipped_signature() != skipped_seen) {
-            /* music just copied that it couldn't add: say so now */
-            skipped_seen = skipped_signature();
-            if (library_skipped())
-                push(SCR_SKIPPED, 0);
-        }
+        card_reload();
     }
 }
 
@@ -4792,6 +4800,90 @@ static void idle_off_watch(void)
     los_power_off();
 }
 
+/* The card pulled out: nothing can play or be saved, so everything stops and
+ * the screen says to put it back; keys only wake the screen. Put back (the
+ * same card or another), it's mounted and read again. The slot's switch is
+ * read every 200 ms; the card counts as out after 0.6 s and as back after
+ * 1 s, so a wobble or a half-pushed card doesn't count. */
+static lv_obj_t *card_scr, *card_line;
+
+static void card_screen(const char *title, const char *line)
+{
+    if (!card_scr) {
+        card_scr = lv_obj_create(lv_layer_top());
+        lv_obj_remove_style_all(card_scr);
+        lv_obj_set_size(card_scr, LOS_W, LOS_H);
+        bool fill = theme.header_fill;       /* the mark's colours are the title bar's */
+        lv_obj_set_style_bg_color(card_scr, fill ? theme.header_bg : theme.bg, 0);
+        lv_obj_set_style_bg_opa(card_scr, LV_OPA_COVER, 0);
+        lv_obj_t *m = mark_create(card_scr, 5);
+        lv_obj_align(m, LV_ALIGN_CENTER, 0, -34);
+        lv_obj_t *t = theme_tag(card_scr, title, fill ? theme.header_fg : theme.fg);
+        lv_obj_align(t, LV_ALIGN_CENTER, 0, 6);
+        card_line = lv_label_create(card_scr);
+        lv_obj_set_style_text_font(card_line, theme.small, 0);
+        lv_obj_set_style_text_color(card_line, fill ? theme.header_muted : theme.muted, 0);
+        lv_obj_set_style_text_align(card_line, LV_TEXT_ALIGN_CENTER, 0);
+        lv_obj_set_width(card_line, LOS_W);
+        lv_obj_align(card_line, LV_ALIGN_CENTER, 0, 30);
+    }
+    lv_label_set_text(card_line, line);
+}
+
+static void card_out(void)
+{
+    card_gone = true;
+    playback_stop();
+    for (int i = 0; i < 100 && !playback_idle(); i++)
+        los_sleep_ms(10);
+    player.state = 0;
+    if (keys_locked) {                    /* the lock screen goes: nothing to lock */
+        keys_locked = false;
+        header_set_locked(false);
+        if (lock_scr)
+            lv_obj_delete(lock_scr);
+        lock_scr = NULL;
+    }
+    screen_light(100);
+    last_key_at = lv_tick_get();
+    card_screen("Card removed", "Put it back to carry on.");
+    lv_refr_now(NULL);
+    los_card_mount(false);                /* nothing saved: it isn't there */
+}
+
+static void card_in(void)
+{
+    screen_light(100);
+    last_key_at = lv_tick_get();
+    if (!los_card_mount(true)) {
+        /* tried once; again after it's taken out and put back */
+        lv_obj_delete(card_scr);
+        card_scr = NULL;
+        card_screen("Can't read the card", "Take it out and try again,\nor try another card.");
+        return;
+    }
+    card_gone = false;
+    lv_obj_delete(card_scr);
+    card_scr = NULL;
+    card_reload();
+}
+
+static void card_watch(void)
+{
+    static uint32_t at;
+    static int out, in;
+    if (dac_mode || usb_away || lv_tick_elaps(at) < 200)
+        return;                           /* the card is the computer's, or not yet */
+    at = lv_tick_get();
+    bool present = los_card_present();
+    out = present ? 0 : out + 1;
+    in = present ? in + 1 : 0;
+    if (!card_gone && out == 3)
+        card_out();
+    else if (card_gone && in == 5)
+        card_in();
+}
+
 static void enter_watch(void);
 
 /* Every 40 ms: the volume, and the headphones' buttons */
@@ -4801,6 +4893,12 @@ static void volume_watch(lv_timer_t *tm)
     usb_watch();
     if (usb_away)
         return;                   /* the card is the computer's */
+    card_watch();
+    if (card_gone) {              /* nothing to play or save: the battery and switching off */
+        battery_watch();
+        idle_off_watch();
+        return;
+    }
     hold_watch();
     enter_watch();
     if (settings_changed_at && lv_tick_elaps(settings_changed_at) >= SETTINGS_SAVE_MS)
@@ -6285,8 +6383,8 @@ static void handle_key(uint32_t key)
         lock_update();
         return;
     }
-    if (usb_away)
-        return;                  /* the card is on a computer: nothing to play */
+    if (usb_away || card_gone)
+        return;                  /* the card is on a computer, or out: nothing to play */
     if (dac_mode) {
         if (key == LV_KEY_UP || key == LV_KEY_DOWN)
             los_app_volume(key == LV_KEY_DOWN ? +2 : -2);   /* clockwise: louder */

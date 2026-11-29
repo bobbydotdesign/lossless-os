@@ -310,7 +310,8 @@ the existing firmware uses SCLK_A on this player), bit 29 change enable, bit 28 
 bits 7:0 divider - 1; the MSC clock is source / 2 / (divider). Clock gate:
 `CPM_CLKGR` bit 4. Pins PA20-PA25 (function 1), card power PB10 (a plain
 output, high = powered; H2, pin registers read 2026-10-31), card
-detect PB11 (low when a card is in).
+detect PB11 (low when a card is in, high with it out, with the pull
+resistor on or off; H2, 2026-11-29).
 
 Our bootloader reads the boot file from this card (`boot/stage2/sd.c`),
 so the controller and card are known to work when Lossless OS starts.

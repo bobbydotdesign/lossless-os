@@ -97,6 +97,13 @@ bool los_usb_share(bool on);
 bool los_usb_dac(bool on);
 bool los_usb_dac_info(unsigned *rate, unsigned *bits);
 
+/* The card's slot: los_card_present says a card is in it (its card-detect
+ * switch; a register read, never waits). Pulled out, the app stops using
+ * the card and los_card_mount(false) lets it go; put back,
+ * los_card_mount(true) mounts the card now there, writing as before. */
+bool los_card_present(void);
+bool los_card_mount(bool on);
+
 /* The screen's light, in percent of its normal brightness: 100 normal,
  * lower dims it, 0 off (the lock screen dims, then sleeps) */
 void los_backlight(int percent);

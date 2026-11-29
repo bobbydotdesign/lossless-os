@@ -84,6 +84,10 @@ H2 before the next. 0.9, the first public release, is out.
   at once (two links in lbt). The jack and headphones together was tried
   and taken out: their delays never quite matched.
 - HE-AAC files
+- USB-C DACs (dongles) as an output: the player powers the dongle and
+  plays through it. The X1000's USB can be a host, and the original
+  firmware's kernel has host mode, the power pin and a USB sound card
+  driver; untried in Lossless OS
 - More players: the Innioasis Y2 and the HiBy R1, then a smaller edition
   for the Fosi Audio DAP Neo ([players.md](players.md)); layouts that fit
   any screen size come first ([porting.md](porting.md))

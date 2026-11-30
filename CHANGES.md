@@ -1,16 +1,21 @@
 # Changes
 
-## Next
+## 0.9.2
 
 - USB-C DACs (dongles): plug one into the player's port and the music
   moves to it, bit-perfect, with the volume in the DAC. Pull it out and
   the music pauses. Tested with a CrinEar Protocol Micro. Full-speed
   DACs (older, often 16-bit) aren't played yet: the music stays on the
   player's own jack.
-  [docs/install.md](docs/install.md#usb-c-dacs-dongles) has the details.
+  [The install guide](https://github.com/bobbydotdesign/lossless-os/blob/main/docs/install.md#usb-c-dacs-dongles) has the details.
 - The volume goes in 1 dB steps, and its lowest step is Mute, on the
   jack, Bluetooth and a USB-C DAC.
 - Turning the EQ on or off no longer skips a second or so of the song.
+
+Updating from 0.9 or 0.9.1: unzip the release, open the folder that
+makes, and copy its `Lossless` folder to the top of the card in place of
+the old one. Then switch on, and press Play when it asks to update.
+The bootloader is the same as 0.9's, so `update.upt` isn't needed.
 
 ## 0.9.1
 

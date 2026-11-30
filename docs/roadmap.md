@@ -2,7 +2,7 @@
 
 Version 1: a player you can hand to someone. Each step is tested on the
 H2 before the next. 0.9, the first public release, is out, and 0.9.1
-after it.
+and 0.9.2 after it.
 
 ## Done (in 0.9)
 
@@ -71,7 +71,7 @@ after it.
   freezing; putting it (or another) back reads it again and carries on
   from Home
 
-## Done since 0.9.1 (in the next release)
+## Done in 0.9.2
 
 - USB-C DACs (dongles) as an output: the player powers the DAC and plays
   through it, bit-perfect, with the volume in the DAC. USB Audio Class 1

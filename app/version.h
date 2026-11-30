@@ -5,7 +5,7 @@
 #ifndef LOS_VERSION_H
 #define LOS_VERSION_H
 
-#define LOS_VERSION "0.9.1"
+#define LOS_VERSION "0.9.2"
 #ifndef LOS_BUILD
 #define LOS_BUILD "dev"
 #endif

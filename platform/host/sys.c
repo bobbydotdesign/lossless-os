@@ -224,6 +224,29 @@ bool los_usb_share(bool on)
 static int sim_card = 1;
 void los_sim_card(int s) { sim_card = s; }
 bool los_card_present(void) { return sim_card != 0; }
+
+/* No USB sound card here */
+bool los_usb_audio_ready(void) { return false; }
+const char *los_usb_audio_name(void) { return ""; }
+unsigned los_usb_audio_rate(unsigned rate) { return rate; }
+bool los_usb_audio_start(unsigned rate, unsigned bits, unsigned channels)
+{
+    (void)rate;
+    (void)bits;
+    (void)channels;
+    return false;
+}
+size_t los_usb_audio_write(const int32_t *frames, size_t count)
+{
+    (void)frames;
+    (void)count;
+    return 0;
+}
+size_t los_usb_audio_room(void) { return 0; }
+uint64_t los_usb_audio_played(void) { return 0; }
+void los_usb_audio_pause(bool paused) { (void)paused; }
+void los_usb_audio_stop(void) {}
+
 bool los_card_mount(bool on) { return !on || sim_card == 1; }
 
 void los_restart(void) {}

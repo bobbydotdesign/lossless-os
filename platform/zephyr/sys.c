@@ -307,6 +307,28 @@ __weak void los_audio_stop(void)
     silent_written = 0;
 }
 
+/* No USB sound card here */
+__weak bool los_usb_audio_ready(void) { return false; }
+__weak const char *los_usb_audio_name(void) { return ""; }
+__weak unsigned los_usb_audio_rate(unsigned rate) { return rate; }
+__weak bool los_usb_audio_start(unsigned rate, unsigned bits, unsigned channels)
+{
+    (void)rate;
+    (void)bits;
+    (void)channels;
+    return false;
+}
+__weak size_t los_usb_audio_write(const int32_t *frames, size_t count)
+{
+    (void)frames;
+    (void)count;
+    return 0;
+}
+__weak size_t los_usb_audio_room(void) { return 0; }
+__weak uint64_t los_usb_audio_played(void) { return 0; }
+__weak void los_usb_audio_pause(bool paused) { (void)paused; }
+__weak void los_usb_audio_stop(void) {}
+
 __weak void los_volume_set(int db) { (void)db; }
 __weak void los_volume_trim(int half_db) { (void)half_db; }
 

@@ -20,6 +20,7 @@
 #include "los_sys.h"
 #include "x1000_i2c.h"
 #include "h2_audio.h"
+#include "usb_dongle.h"
 
 #define REG(a)        (*(volatile uint32_t *)(a))
 #define PHYS(p)       ((uint32_t)(uintptr_t)(p) & 0x1fffffffu)
@@ -606,6 +607,7 @@ void h2_audio_volume_step(int db)
 	if (powered && !paused) {
 		dac_volume(dac_att());
 	}
+	dongle_volume(-volume_att / 2);
 	k_mutex_unlock(&lock);
 }
 
@@ -623,6 +625,7 @@ void los_volume_set(int db)
 	if (powered && !paused) {
 		dac_volume(dac_att());
 	}
+	dongle_volume(-volume_att / 2);      /* a USB-C DAC's, if there's one */
 	k_mutex_unlock(&lock);
 }
 

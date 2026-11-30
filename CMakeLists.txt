@@ -97,6 +97,7 @@ if(BOARD STREQUAL "hifiwalker_h2")
       platform/h2/usb_dac.c
       platform/h2/usb_host.c
       platform/h2/usb_uac.c
+      platform/h2/usb_dongle.c
       platform/h2/h2_audio.c
       platform/h2/x1000_uart.c
       platform/h2/h2_bt.c

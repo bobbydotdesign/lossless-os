@@ -105,7 +105,7 @@ void usb_host_init(unsigned speed)
 	R(GRSTCTL) = GRSTCTL_RXFFLSH;
 	wait_clear(GRSTCTL, GRSTCTL_RXFFLSH);
 	R(HCFG) = 0;                     /* the high-speed PHY's clock */
-	R(GINTMSK) = GINT_RXFLVL;        /* polled; GINTSTS shows it */
+	R(GINTMSK) = 0;                  /* polled (GINTSTS shows it all); the audio adds SOF */
 	R(HAINTMSK) = 0xffffu;
 	for (int n = 0; n < 8; n++) {
 		R(HCINTMSK(n)) = 0x7ffu;
@@ -116,8 +116,11 @@ void usb_host_init(unsigned speed)
 	mps0 = speed == 0 ? 64 : 8;
 }
 
-/* Stop the channel and wait for it to say it has */
-static void halt(int ch)
+/* Stop the channel and wait for it to say it has. An IN channel posts a
+ * status as it halts, taken here; an OUT one (the audio, from the
+ * interrupt) leaves the receive FIFO alone, as a control transfer may be
+ * reading it */
+static void halt_ch(int ch, bool in)
 {
 	uint32_t c = R(HCCHAR(ch));
 
@@ -125,11 +128,16 @@ static void halt(int ch)
 		return;
 	R(HCCHAR(ch)) = c | HCCHAR_CHDIS | HCCHAR_CHENA;
 	for (int i = 0; i < 2000 && !(R(HCINT(ch)) & HCINT_CHH); i++) {
-		while (R(GINTSTS) & GINT_RXFLVL)
-			(void)R(GRXSTSP);      /* a halted IN channel posts a status too */
+		while (in && (R(GINTSTS) & GINT_RXFLVL))
+			(void)R(GRXSTSP);
 		k_busy_wait(5);
 	}
 	R(HCINT(ch)) = 0x7ffu;
+}
+
+static void halt(int ch)
+{
+	halt_ch(ch, true);
 }
 
 static uint32_t chars(uint8_t addr, unsigned ep, bool in, unsigned type, unsigned mps)
@@ -439,7 +447,7 @@ void usb_host_iso_pump(unsigned (*fill)(uint8_t *buf, unsigned max))
 			continue;
 		}
 		if (R(HCCHAR(ch)) & HCCHAR_CHENA)
-			halt(ch);
+			halt_ch(ch, false);
 		R(HCINT(ch)) = 0x7ffu;
 		iso.busy[k] = false;
 	}
@@ -469,9 +477,9 @@ void usb_host_iso_pump(unsigned (*fill)(uint8_t *buf, unsigned max))
 
 void usb_host_iso_close(void)
 {
-	for (int k = 0; k < 2; k++)
-		halt(1 + k);
 	iso.open = false;
+	for (int k = 0; k < 2; k++)
+		halt_ch(1 + k, false);
 }
 
 void usb_host_iso_counts(uint32_t *sent, uint32_t *late, uint32_t *errors)

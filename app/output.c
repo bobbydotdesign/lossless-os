@@ -31,7 +31,7 @@ static int32_t coef_store[147 * RESAMPLE_MAX_TAPS];
 
 static void *coef_alloc(size_t n) { return n <= sizeof(coef_store) ? coef_store : NULL; }
 
-enum { TO_DAC, TO_BT };
+enum { TO_DAC, TO_BT, TO_USB };
 
 /* Set by the Bluetooth thread, taken by the audio thread (los_lock) */
 static int bt_rate_wanted;
@@ -64,7 +64,7 @@ static bool trim_pending;
 
 static int eq_trim(void)
 {
-    return eq_on && target != TO_BT ? (int)lroundf(eq.headroom_db * 2) : 0;
+    return eq_on && target == TO_DAC ? (int)lroundf(eq.headroom_db * 2) : 0;
 }
 
 static void trim_set(int half_db)
@@ -120,9 +120,65 @@ static void bt_close(void)
     wpos = rpos;
 }
 
+/* A USB-C DAC: the music as it is if it takes it; if not (a rate it
+ * hasn't), resampled to one it has, at 16 bits, as for Bluetooth */
+static bool usb_direct;
+static unsigned usb_rate;
+static resampler usb_rs;
+static uint64_t usb_in;                 /* frames given to the resampler */
+static int32_t usb_piece[(PIECE * 9 + 2) * 2];
+
+static bool usb_open(void)
+{
+    usb_in = 0;
+    usb_direct = los_usb_audio_start(rate, out_bits, channels);
+    if (usb_direct) {
+        if (paused)
+            los_usb_audio_pause(true);
+        return true;
+    }
+    usb_rate = los_usb_audio_rate(rate);
+    if (!resample_init(&usb_rs, rate, out_bits, channels, usb_rate, coef_alloc) ||
+        !los_usb_audio_start(usb_rate, 16, 2))
+        return false;
+    if (paused)
+        los_usb_audio_pause(true);
+    return true;
+}
+
+static uint64_t usb_heard(void)
+{
+    uint64_t got = los_usb_audio_played();
+    if (usb_direct)
+        return got;
+    uint64_t heard = usb_rate ? got * rate / usb_rate : 0;
+    return heard < usb_in ? heard : usb_in;
+}
+
+static size_t usb_write(const int32_t *frames, size_t count)
+{
+    if (usb_direct)
+        return los_usb_audio_write(frames, count);
+    size_t done = 0;
+    while (done < count) {
+        size_t n = count - done < PIECE ? count - done : PIECE;
+        if (los_usb_audio_room() < resample_max_out(&usb_rs, n))
+            break;
+        size_t made = resample_run(&usb_rs, frames + done * channels, n, piece_out);
+        for (size_t i = 0; i < made * 2; i++)
+            usb_piece[i] = piece_out[i];
+        los_usb_audio_write(usb_piece, made);
+        usb_in += n;
+        done += n;
+    }
+    return done;
+}
+
 /* Start on the current target; 'from' frames already heard */
 static bool open_target(void)
 {
+    if (target == TO_USB)
+        return usb_open();
     if (target == TO_BT) {
         bt_paused = paused;
         bt_open();
@@ -140,7 +196,9 @@ static bool open_target(void)
 
 static void close_target(void)
 {
-    if (target == TO_BT)
+    if (target == TO_USB)
+        los_usb_audio_stop();
+    else if (target == TO_BT)
         bt_close();
     else
         los_audio_stop();
@@ -148,7 +206,7 @@ static void close_target(void)
 
 static uint64_t target_heard(void)
 {
-    return target == TO_BT ? bt_heard() : los_audio_played();
+    return target == TO_USB ? usb_heard() : target == TO_BT ? bt_heard() : los_audio_played();
 }
 
 /* A switch the Bluetooth thread asked for */
@@ -157,8 +215,9 @@ static void follow_bluetooth(void)
     los_lock();
     int want_rate = bt_rate_wanted;
     los_unlock();
-    int want = want_rate > 0 ? TO_BT : TO_DAC;
-    if (want == target && (want == TO_DAC || want_rate == bt_rate))
+    /* a USB-C DAC plugged in comes first: it's where the headphones are */
+    int want = los_usb_audio_ready() ? TO_USB : want_rate > 0 ? TO_BT : TO_DAC;
+    if (want == target && (want != TO_BT || want_rate == bt_rate))
         return;
     if (started) {
         uint64_t heard = target_heard();
@@ -285,6 +344,8 @@ static size_t bt_write(const int32_t *frames, size_t count)
 
 static size_t target_write(const int32_t *frames, size_t count)
 {
+    if (target == TO_USB)
+        return paused ? 0 : usb_write(frames, count);
     if (target == TO_BT)
         return paused ? 0 : bt_write(frames, count);
     size_t took = los_audio_write(frames, count);
@@ -354,7 +415,9 @@ void output_pause(bool p)
     paused = p;
     if (!started)
         return;
-    if (target == TO_BT)
+    if (target == TO_USB)
+        los_usb_audio_pause(p);
+    else if (target == TO_BT)
         bt_paused = p;
     else
         los_audio_pause(p);
@@ -406,5 +469,10 @@ bool output_is_bluetooth(void)
     los_lock();
     bool bt = bt_rate_wanted > 0;
     los_unlock();
-    return bt;
+    return bt && !los_usb_audio_ready();
+}
+
+bool output_is_usb(void)
+{
+    return los_usb_audio_ready();
 }

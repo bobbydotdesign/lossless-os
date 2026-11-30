@@ -4886,6 +4886,17 @@ static void card_watch(void)
 
 static void enter_watch(void);
 
+/* A USB-C DAC: plugged in, the music moves to it (output.c); pulled out,
+ * the music pauses, as it would with headphones pulled from the jack */
+static void usb_dac_watch(void)
+{
+    static bool was;
+    bool now = output_is_usb();
+    if (was && !now && player.state == 1)
+        player_toggle();
+    was = now;
+}
+
 /* Every 40 ms: the volume, and the headphones' buttons */
 static void volume_watch(lv_timer_t *tm)
 {
@@ -4894,6 +4905,7 @@ static void volume_watch(lv_timer_t *tm)
     if (usb_away)
         return;                   /* the card is the computer's */
     card_watch();
+    usb_dac_watch();
     if (card_gone) {              /* nothing to play or save: the battery and switching off */
         battery_watch();
         idle_off_watch();

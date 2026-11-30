@@ -51,6 +51,21 @@ uint64_t los_audio_played(void);   /* frames heard since start */
 void los_audio_pause(bool paused);
 void los_audio_stop(void);         /* stop now, drop what's queued */
 
+/* A USB sound card (a USB-C DAC) on the player's port, as an output:
+ * ready once it's found and set up. start says whether it can take the
+ * music as it is (that rate, at least that many bits); if not,
+ * los_usb_audio_rate gives the rate to resample to, at 16 bits. The rest
+ * as los_audio_*. Volume follows los_volume_set. */
+bool los_usb_audio_ready(void);
+const char *los_usb_audio_name(void);
+unsigned los_usb_audio_rate(unsigned rate);
+bool los_usb_audio_start(unsigned rate, unsigned bits, unsigned channels);
+size_t los_usb_audio_write(const int32_t *frames, size_t count);   /* frames taken, never blocks */
+size_t los_usb_audio_room(void);   /* frames it would take now */
+uint64_t los_usb_audio_played(void);
+void los_usb_audio_pause(bool paused);
+void los_usb_audio_stop(void);
+
 /* The output's volume now and its range, in dB. The platform applies it
  * (on the player, in the DAC: the samples are never scaled). False if
  * there is no volume control. */

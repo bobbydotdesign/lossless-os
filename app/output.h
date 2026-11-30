@@ -1,5 +1,6 @@
 /*
- * Where the music goes: the player's own output (the DAC, bit-perfect) or
+ * Where the music goes: the player's own output (the DAC, bit-perfect), a
+ * USB-C DAC on its port (bit-perfect where it takes the rate), or
  * Bluetooth headphones. Playback writes here; it never knows which.
  *
  * Bluetooth takes the music as 16-bit stereo at the headphones' rate
@@ -43,5 +44,7 @@ bool output_bluetooth_read(int16_t *pcm, int frames);
 
 /* Bluetooth is where the music goes (any thread) */
 bool output_is_bluetooth(void);
+/* A USB-C DAC on the port is where it goes (it comes before Bluetooth) */
+bool output_is_usb(void);
 
 #endif

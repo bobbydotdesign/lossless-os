@@ -28,6 +28,8 @@
 #include "h2_usb.h"
 #include "usb_msc.h"
 #include "usb_dac.h"
+#include "usb_host.h"
+#include "usb_dongle.h"
 #include "h2_audio.h"
 #include "h2_power.h"
 #include <zephyr/irq.h>
@@ -960,6 +962,9 @@ void usb_iso_fb_counts(uint32_t *asked, uint32_t *sent, uint32_t *dropped)
  * while streaming (in cycles) */
 static uint32_t isr_last, isr_max, gap_max;
 
+#define GINT_SOF (1u << 3)
+static volatile bool host_mode;          /* the interrupt is the dongle's (host mode) */
+
 static void otg_isr(const void *arg)
 {
 	ARG_UNUSED(arg);
@@ -970,7 +975,14 @@ static void otg_isr(const void *arg)
 			gap_max = t0 - isr_last;
 		isr_last = t0;
 		n_irq++;
-		usb_service();
+		if (host_mode) {
+			if (R(GINTSTS) & GINT_SOF) {
+				R(GINTSTS) = GINT_SOF;
+				dongle_isr();
+			}
+		} else {
+			usb_service();
+		}
 		uint32_t d = k_cycle_get_32() - t0;
 
 		if (d > isr_max)
@@ -1145,6 +1157,118 @@ static void switch_role(bool dac)
 K_THREAD_STACK_DEFINE(usb_stack, 4096);
 static struct k_thread usb_thread_data;
 
+/* ---- USB-C DACs: the player as host ----
+ *
+ * PD2 goes low while the USB-C chip sees a device on the port (the player
+ * on the powering side); PB25 powers the port. The controller goes to host
+ * mode, finds what's there (usb_host.c) and, for a USB sound card, plays
+ * to it (usb_dongle.c). Anything else (a computer whose USB-C port took
+ * the other side, say) is let go: the chip goes to Sink until the port is
+ * free, so the computer powers it and sees the player as usual.
+ * docs/h2-hardware.md, "USB". */
+#define HPRT0         0x440
+#define HPRT_CONNSTS  (1u << 0)
+#define HPRT_W1C      ((1u << 1) | (1u << 2) | (1u << 3) | (1u << 5))
+#define HPRT_RST      (1u << 8)
+#define HPRT_PWR      (1u << 12)
+#define GUSBCFG_FHMOD (1u << 29)
+#define ATTACH_PIN    2                  /* PD2 */
+#define VBUS_PIN      25                 /* PB25 */
+
+static struct usb_host_device dongle_dev;
+
+static bool attached(void)
+{
+	return !((X1000_GPIO(X1000_PD, GPIO_PIN_LEVEL) >> ATTACH_PIN) & 1);
+}
+
+static void hprt_write(uint32_t set, uint32_t clr)
+{
+	uint32_t v = R(HPRT0) & ~HPRT_W1C;
+
+	R(HPRT0) = (v & ~clr) | set;
+}
+
+/* The USB-C chip's role: NormalDRP (either side, as the original firmware
+ * sets it) or Sink (only ever the powered side) */
+static bool sink_forced;
+static int64_t sink_since;
+
+static void usbc_mode(bool sink)
+{
+	x1000_pin_out(X1000_PB, USBC_CFG1_PIN, sink ? 0 : 1);
+	k_busy_wait(5000);
+	x1000_pin_out(X1000_PD, USBC_CFG0_PIN, sink ? 0 : 1);
+	k_busy_wait(5000);
+	sink_forced = sink;
+	sink_since = k_uptime_get();
+}
+
+static void host_off(void)
+{
+	hprt_write(0, HPRT_PWR);
+	x1000_pin_out(X1000_PB, VBUS_PIN, 0);
+	R(GUSBCFG) = GUSBCFG_PHYIF16 | GUSBCFG_TRDT(5);
+	k_msleep(30);
+	h2_usb_power(false);
+}
+
+/* A device on the port, the player powering it: until it's gone */
+static void dongle_session(void)
+{
+	for (int i = 0; i < 4; i++) {          /* steadily for 200 ms */
+		if (!attached())
+			return;
+		k_msleep(50);
+	}
+	if (h2_usb_cable())
+		return;                        /* something else powers the port: hands off */
+	x1000_pin_out(X1000_PB, VBUS_PIN, 1);
+	k_msleep(100);
+	h2_usb_power(true);
+	R(GUSBCFG) = GUSBCFG_PHYIF16 | GUSBCFG_TRDT(5);
+	k_busy_wait(100);
+	wait_bits_set(GRSTCTL, GRSTCTL_AHBIDL);
+	R(GRSTCTL) = GRSTCTL_CSRST;
+	wait_bits_clear(GRSTCTL, GRSTCTL_CSRST);
+	wait_bits_set(GRSTCTL, GRSTCTL_AHBIDL);
+	R(GUSBCFG) = GUSBCFG_PHYIF16 | GUSBCFG_TRDT(5) | GUSBCFG_FHMOD;
+	k_msleep(50);
+	hprt_write(HPRT_PWR, 0);
+	k_msleep(300);
+	int err = -ENODEV, step = 0;
+
+	if (R(HPRT0) & HPRT_CONNSTS) {
+		hprt_write(HPRT_RST, 0);
+		k_msleep(60);
+		hprt_write(0, HPRT_RST);
+		k_msleep(20);
+		usb_host_init((R(HPRT0) >> 17) & 3);
+		err = usb_host_enumerate(&dongle_dev, &step);
+		usb_host_save(&dongle_dev, err, step);
+		if (!err)
+			err = dongle_dev.audio ? dongle_open(&dongle_dev) : -ENOTSUP;
+	}
+	if (err) {
+		host_off();
+		usbc_mode(true);               /* not ours to power: the other side's turn */
+		return;
+	}
+	R(GINTSTS) = 0xffffffffu;
+	R(GINTMSK) = GINT_SOF;
+	host_mode = true;
+	irq_line(true);
+	while (attached()) {
+		dongle_service();
+		k_msleep(2);
+	}
+	dongle_close();
+	irq_line(false);
+	host_mode = false;
+	R(GINTMSK) = 0;
+	host_off();
+}
+
 static void usb_thread(void *a, void *b, void *c)
 {
 	ARG_UNUSED(a);
@@ -1156,6 +1280,14 @@ static void usb_thread(void *a, void *b, void *c)
 		int high = 0;
 
 		while (high < 4) {
+			if (attached() && !h2_usb_cable() && !sink_forced) {
+				dongle_session();
+				high = 0;
+				continue;
+			}
+			if (sink_forced && !h2_usb_cable() &&
+			    k_uptime_get() - sink_since > 5000)
+				usbc_mode(false);  /* nothing came: either side again */
 			high = h2_usb_cable() ? high + 1 : 0;
 			k_msleep(50);
 		}
@@ -1192,6 +1324,8 @@ static void usb_thread(void *a, void *b, void *c)
 		dac_role = dac_wanted = false;
 		device_stop();
 		msc_share(false, false);
+		if (sink_forced)
+			usbc_mode(false);          /* the computer's gone: either side again */
 		cable_since = 0;
 		state = LOS_USB_NONE;
 	}

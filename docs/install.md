@@ -208,6 +208,35 @@ it). Switch the player off and on again. A patch you put there is kept.
 
 Without a patch, everything else works.
 
+## USB-C DACs (dongles)
+
+Plug a USB-C DAC into the player's port and your headphones into the DAC.
+The music moves to it and the player's own jack goes quiet. With
+Bluetooth headphones connected too, the DAC comes first. Pull the DAC out
+and the music pauses, as it does when headphones come out of a jack.
+
+- Music plays at its own sample rate and bit depth when the DAC takes it,
+  bit-perfect. A rate the DAC doesn't have is converted to the closest
+  one it has, at 16 bits.
+- The volume is the DAC's own, and the player's steps cover its whole
+  range. The lowest step is Mute. With the EQ on, the DAC's volume makes
+  up for the EQ's headroom, as on the jack. A DAC with no volume of its
+  own gets the player's: the samples are turned down, and only the top
+  step plays them as they are.
+- The player powers the DAC, so it runs on its battery while one is in.
+
+Tested so far: a CrinEar Protocol Micro (USB Audio Class 2), at 44.1 to
+96 kHz, 16 and 24-bit. Any DAC that follows USB Audio Class 1 or 2 and
+runs at high speed should work, which is most USB-C dongles made for
+phones. Older full-speed ones (often 16-bit, 48 kHz at most) aren't
+played yet: the player leaves them unpowered and carries on through its
+own jack.
+
+If yours doesn't play, open an issue with the DAC's name and two files
+from the card's `/.lossless/logs/` folder: `usb-host.txt` (what the DAC
+says it is) and `usb-dongle.txt` (what happened, added each time a DAC is
+pulled out).
+
 ## Logs
 
 The player writes what it did to `/.lossless/logs/install.txt`.

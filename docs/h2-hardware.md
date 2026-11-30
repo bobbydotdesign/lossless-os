@@ -556,3 +556,33 @@ Each time the sound card stops, `/.lossless/logs/usb-dac.txt` gets its
 counters and its last endpoint-0 events: `S` a request (its 8 bytes), `P`
 the data a request carried (length, our answer: 0 taken, -1 refused, the
 first 4 bytes), `N` the stream stopping (1: the OUT NAK took effect).
+
+### Playing to a USB-C DAC (host)
+
+Lossless OS's own (`platform/h2/usb_host.c`, `usb_uac.c`, `usb_dongle.c`),
+written from the USB 2.0 specification, the USB Audio Class 1.0 and 2.0
+specifications and the controller's standard host register layout. The
+controller runs polled, in slave mode: we move the data through the FIFOs.
+
+| Fact | Value | Source |
+|---|---|---|
+| Control transfers | Channel 0, one packet at a time: setup, each data packet with its own toggle, status | USB 2.0 ch. 8, 9 |
+| Writing a packet to the FIFO | All its words in one go, with interrupts off: the isochronous interrupt writing in between garbles both | H2 (2026-11-29) |
+| Isochronous OUT | Channels 1 and 2, one for even microframes and one for odd; each packet is queued for the very next microframe only, from the start-of-frame interrupt; rate / 8000 whole frames a packet, the remainder carried (44.1 kHz: 5 or 6) | USB 2.0 §5.6; H2 (2026-11-29) |
+| Samples | As they are, left-justified in the DAC's sample size (16-bit music in a 24-bit setting gets 8 zero bits below) | USB Audio 2.0 Formats §2.3.1 |
+| Volume | The feature unit's volume (1/256 dB), per channel when it has no master control; the player's -74 to -2 dB spread over the DAC's range, in its own steps. Mute sends zero samples (the Protocol Micro's feature unit has no mute control) | USB Audio 2.0 §5.2.5.7; H2 |
+| Volume requests | At most one every 150 ms. About 20 in a second (the wheel turned fast) left the Protocol Micro silent until it lost power, though it read back the right volume and took every packet; pause and play and a new SET_INTERFACE didn't bring it back | H2 (2026-11-29) |
+| No volume control | A DAC whose feature unit has no volume gets the player's: each sample times a gain (Q2.30), at the slot's full width; the jack's range moved up 2 dB, so the top step is a gain of exactly 1 | Ours |
+| Speed | High speed only for now: a full-speed DAC has 1000 frames a second, not 8000 microframes, and needs one packet a frame. One is left unpowered until it's pulled out (its CC pins still show it there, PD2 low), so the jack carries on | USB 2.0 §5.6; Ours |
+
+The CrinEar Protocol Micro: USB Audio Class 2, high speed, adaptive,
+16, 24 and 32-bit, volume -60 to 0 dB in 0.5 dB steps, per channel. It
+has a HID interface for buttons too, which we leave alone.
+
+Each time a DAC is pulled out, `/.lossless/logs/usb-dongle.txt` gets a
+report added (it starts again past 64 KB): the DAC, what was playing,
+counters, its volume range, and its last 96 events, in ms: `O` opened
+(volume min, max, step), `S` a start (rate, setting, result), `X` a stop
+(frames short, frames played), `P` pause, `V` volume (dB wanted, value
+sent, result), `G` the player's own volume for a DAC with none (dB wanted,
+gain in 1/256 dB), `R` a restart.

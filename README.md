@@ -93,7 +93,11 @@ can't be erased: [docs/rescue.md](docs/rescue.md).
   song info and covers. I wrote the Bluetooth stack (`lbt`) for this, and I
   use it every day with AirPods Pro, Powerbeats Pro, Bose QC35s, a Sonos
   speaker and my car.
-- USB DAC mode, up to 384 kHz.
+- USB-C DACs (dongles). Plug one into the player's port and the music
+  moves to it, bit-perfect, with the volume in the dongle. Pull it out and
+  the music pauses. So far I've tested a CrinEar Protocol Micro
+  ([docs/install.md](docs/install.md#usb-c-dacs-dongles) has what works).
+- USB DAC mode: the player as your computer's sound card, up to 384 kHz.
 - A 10-band EQ with presets and three slots of your own. There's also a
   mono switch for one-ear listening, which someone asked for on Reddit.
   Both are off by default, and with them off, playback stays bit-perfect.
@@ -159,7 +163,7 @@ bootloader too.
 
 | Folder | What's there |
 |---|---|
-| `app/` | Screens, library, playback, decoders, output to the DAC or Bluetooth, settings |
+| `app/` | Screens, library, playback, decoders, output to the DAC, Bluetooth or a USB-C DAC, settings |
 | `lib/lbt/` | The Bluetooth stack, with host tests and simulated headphones |
 | `boot/` | The bootloader |
 | `platform/` | Each player's hardware side (the H2's in `platform/h2`), Zephyr start-up, and the Mac simulator |

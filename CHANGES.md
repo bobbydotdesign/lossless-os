@@ -1,5 +1,17 @@
 # Changes
 
+## Next
+
+- USB-C DACs (dongles): plug one into the player's port and the music
+  moves to it, bit-perfect, with the volume in the DAC. Pull it out and
+  the music pauses. Tested with a CrinEar Protocol Micro. Full-speed
+  DACs (older, often 16-bit) aren't played yet: the music stays on the
+  player's own jack.
+  [docs/install.md](docs/install.md#usb-c-dacs-dongles) has the details.
+- The volume goes in 1 dB steps, and its lowest step is Mute, on the
+  jack, Bluetooth and a USB-C DAC.
+- Turning the EQ on or off no longer skips a second or so of the song.
+
 ## 0.9.1
 
 - A card with no music says so ("No music yet. Copy albums to the card

@@ -71,6 +71,18 @@ after it.
   freezing; putting it (or another) back reads it again and carries on
   from Home
 
+## Done since 0.9.1 (in the next release)
+
+- USB-C DACs (dongles) as an output: the player powers the DAC and plays
+  through it, bit-perfect, with the volume in the DAC. USB Audio Class 1
+  and 2, high speed; tested with a CrinEar Protocol Micro (USB Audio
+  Class 2) at 44.1 to 96 kHz, 16 and 24-bit. A rate the DAC hasn't is
+  converted to its closest, at 16 bits; a DAC with no volume gets the
+  player's. Pulling it out pauses the music
+- Volume in 1 dB steps, with a Mute step at the bottom, on the jack,
+  Bluetooth and a USB-C DAC
+- Turning the EQ on or off no longer skips ahead in the song
+
 ## Version 1 (left)
 
 1. Our own USB IDs from pid.codes, in place of the test ID (asked for,
@@ -78,12 +90,8 @@ after it.
 2. USB DAC tested with Windows and Linux
 3. More H2 versions: V1.9 to V2.2, and the AIGO Eros Q and Surfans F20,
    once their makers' firmware files are checked for the way back
-4. USB-C DACs (dongles) as an output, as the original firmware has: the
-   player powers the dongle and plays through it, bit-perfect, with the
-   volume in the dongle. Any dongle that follows USB Audio Class 1 or 2,
-   not one model. The original firmware's kernel switches the USB
-   controller to host mode when the USB-C chip sees a device, and powers
-   the port from a pin
+4. USB-C DACs: full-speed ones (older, often 16-bit), and a second model
+   tested
 5. The way back without a download: at its first start, Lossless OS saves
    the player's own factory bootloader (the start of its flash, about
    350 KB) to the card, and uninstalling puts that back. Only HiFi

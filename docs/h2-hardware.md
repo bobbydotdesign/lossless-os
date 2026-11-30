@@ -478,7 +478,10 @@ a 16-bit UTMI+ PHY inside the X1000.
 | Cable | PD3, input with its pull resistor off (PDPENS), high while a cable is in (computer or charger); polled, 200 ms settle. With the pull on it reads high with no cable too (H2, 2026-11-01) | FW; H2 |
 | Also on the cable | AXP2101 register `0x00` bit 5: USB power present | FW |
 | USB-C chip | TCS1421, set by two pins only: CFG1 PB30, CFG0 PD5 (hardware revision 4; PD5 is Back on revisions 1 to 3). Modes (CFG1, CFG0): Sink 0,0; Source 0,1; StrongDRP 1,0; NormalDRP 1,1. The original firmware sets NormalDRP at start, CFG1 first, 5 ms after each, and never changes it; so do we. Left as inputs, a start from the cable left the player unseen by the computer until it was plugged in again. (FW sets both low.) | BIN (kernel `usb_tcs1421_gpio`); FW; H2 (2026-11-02) |
-| Host-mode VBUS | PB25, output low (we never use host mode) | FW |
+| A device on the port | PD2, low while the USB-C chip sees a device on the port (the player on the powering side: a USB-C DAC, say); high with nothing there or a charger. The controller's own ID status doesn't change; the original firmware switches roles in software too (its kernel's `otg_id`) | H2 (2026-11-29, a CrinEar Protocol Micro); BIN |
+| Host-mode VBUS | PB25, a plain output: high powers the port (5 V for the device). PD3, the cable pin, stays low while it does, so it never looks like a cable. Only ever with PD3 low: nothing else powering the port | FW; H2 (2026-11-29) |
+| Host mode | GUSBCFG bit 29 (force host) with the PHY set as for device mode works: port power (HPRT0 bit 12), the device connects (bit 0), a port reset (bit 8, 60 ms) enables it (bit 2) at high speed (bits 18:17 = 0). The Protocol Micro enumerates and plays isochronous audio this way | H2 (2026-11-29) |
+| A computer on the powering side | The USB-C chip in NormalDRP can end up on the powering side with a computer's USB-C port (also either side): PD2 goes low. Whatever isn't a USB audio device is let go: port power off, the chip set to Sink (CFG1, CFG0 low) until the computer powers the port | H2 (2026-11-29) |
 | ID pin | not used | FW |
 | Controller speed setting | GUSBCFG: 16-bit PHY (bit 3), turnaround 5 (bits 13:10); DCFG high speed | FW |
 

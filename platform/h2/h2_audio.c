@@ -632,6 +632,7 @@ void los_volume_trim(int half_db)
 	if (powered && !paused) {
 		dac_volume(dac_att());
 	}
+	dongle_trim(trim_half);              /* a USB-C DAC's, if there's one */
 	k_mutex_unlock(&lock);
 }
 

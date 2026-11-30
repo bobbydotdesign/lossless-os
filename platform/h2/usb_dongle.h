@@ -26,5 +26,8 @@ void dongle_isr(void);
 
 /* Volume, in dB (from h2_audio.c's los_volume_set): any thread */
 void dongle_volume(int db);
+/* Make-up gain on top, in 0.5 dB steps (the EQ's, from los_volume_trim):
+ * any thread */
+void dongle_trim(int half_db);
 
 #endif

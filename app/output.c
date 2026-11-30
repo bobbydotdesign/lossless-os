@@ -6,10 +6,11 @@
  * the DAC), and the new one starts from there.
  *
  * The EQ turns its output down by its highest boost so nothing clips; the
- * DAC's volume gives that back (los_volume_trim), so what isn't boosted
- * stays as loud as before. The music queued for the DAC was made with the
- * old settings, so a change of trim waits until the DAC reaches the first
- * frame made with the new ones.
+ * DAC's volume gives that back (los_volume_trim; a USB-C DAC's too), so
+ * what isn't boosted stays as loud as before. The music queued for it was
+ * made with the old settings, so a change of trim waits until it reaches
+ * the first frame made with the new ones. (Bluetooth headphones' volume is
+ * their own: there it's not given back.)
  *
  * Mono (off by default) averages each stereo frame's two sides into both,
  * before the EQ; the bits stay as they are.
@@ -55,16 +56,16 @@ static size_t eq_len, eq_used;          /* frames in eqbuf, frames sent of them 
 static volatile bool mono_on;
 static int32_t monobuf[EQBUF_FRAMES * 2];
 
-/* The DAC's make-up gain for the EQ (0.5 dB steps), and a change waiting
- * for the DAC to reach the frame it goes with */
-static uint64_t dac_out;                /* frames given to the DAC since it started */
+/* The make-up gain for the EQ (0.5 dB steps), and a change waiting for
+ * the DAC (or USB-C DAC) to reach the frame it goes with */
+static uint64_t out_given;              /* frames it took since it started */
 static int trim_now = -1, trim_next;
 static uint64_t trim_at;
 static bool trim_pending;
 
 static int eq_trim(void)
 {
-    return eq_on && target == TO_DAC ? (int)lroundf(eq.headroom_db * 2) : 0;
+    return eq_on && target != TO_BT ? (int)lroundf(eq.headroom_db * 2) : 0;
 }
 
 static void trim_set(int half_db)
@@ -76,10 +77,12 @@ static void trim_set(int half_db)
     }
 }
 
-/* Once the DAC has played up to the new settings */
+static uint64_t target_heard(void);
+
+/* Once it has played up to the new settings */
 static void trim_follow(void)
 {
-    if (trim_pending && los_audio_played() >= trim_at)
+    if (trim_pending && target_heard() >= trim_at)
         trim_set(trim_next);
 }
 
@@ -177,21 +180,23 @@ static size_t usb_write(const int32_t *frames, size_t count)
 /* Start on the current target; 'from' frames already heard */
 static bool open_target(void)
 {
-    if (target == TO_USB)
-        return usb_open();
-    if (target == TO_BT) {
+    bool ok;
+    if (target == TO_USB) {
+        ok = usb_open();
+    } else if (target == TO_BT) {
         bt_paused = paused;
         bt_open();
-        return rs_ok;
+        ok = rs_ok;
+    } else {
+        ok = los_audio_start(rate, out_bits, channels);
+        if (ok && paused)
+            los_audio_pause(true);
     }
-    if (!los_audio_start(rate, out_bits, channels))
-        return false;
-    if (paused)
-        los_audio_pause(true);
-    dac_out = 0;
+    out_given = 0;
+    trim_pending = false;
     trim_now = -1;                     /* the DAC role may have reset it */
-    trim_set(eq_trim());               /* nothing queued yet: now */
-    return true;
+    trim_set(eq_trim());               /* nothing queued yet: now (none for Bluetooth) */
+    return ok;
 }
 
 static void close_target(void)
@@ -270,7 +275,7 @@ static void follow_eq(void)
             /* the new trim goes with the first frame made from here on:
              * after what's queued and what the EQ already made */
             trim_next = eq_trim();
-            trim_at = dac_out + (eq_len - eq_used);
+            trim_at = out_given + (eq_len - eq_used);
             trim_pending = true;
         }
     }
@@ -344,12 +349,11 @@ static size_t bt_write(const int32_t *frames, size_t count)
 
 static size_t target_write(const int32_t *frames, size_t count)
 {
-    if (target == TO_USB)
-        return paused ? 0 : usb_write(frames, count);
     if (target == TO_BT)
         return paused ? 0 : bt_write(frames, count);
-    size_t took = los_audio_write(frames, count);
-    dac_out += took;
+    size_t took = target == TO_USB ? (paused ? 0 : usb_write(frames, count)) :
+                  los_audio_write(frames, count);
+    out_given += took;
     return took;
 }
 

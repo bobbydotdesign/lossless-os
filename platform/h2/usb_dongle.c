@@ -53,6 +53,8 @@ static int req_result;
 
 static volatile int vol_want = -30, vol_set = 1;   /* dB; vol_set 1: nothing set yet */
 static volatile bool muted;           /* the player's lowest step: silence sent */
+static volatile int trim_want;        /* the EQ's make-up gain, 0.5 dB steps */
+static int trim_set;
 static int64_t vol_at;
 static uint32_t vol_sent;
 
@@ -232,12 +234,12 @@ void dongle_service(void)
 			wd_since = k_uptime_get();
 		}
 	}
-	int want = vol_want;
+	int want = vol_want, trim = trim_want;
 
 	/* at most every 150 ms, the latest: a fast turn is a few requests (a
 	 * burst of them, 20 in a second, left the Protocol Micro silent until
 	 * unplugged, H2 2026-11-29) */
-	if (vol_ok && want != vol_set && k_uptime_get() - vol_at >= 150) {
+	if (vol_ok && (want != vol_set || trim != trim_set) && k_uptime_get() - vol_at >= 150) {
 		vol_at = k_uptime_get();
 		vol_sent++;
 		/* the player's range (the jack's: -74 to -2 dB) spread over the
@@ -250,6 +252,9 @@ void dongle_service(void)
 
 		int32_t step = vol_res > 0 ? vol_res : 256;
 
+		v += trim * 128;             /* the make-up gain, in real dB (1/256s) */
+		if (v > vol_max)
+			v = vol_max;
 		if (vol_res > 0)
 			v = vol_min + (v - vol_min) / vol_res * vol_res;
 		/* never its very lowest: dongles can take that as off and stay
@@ -260,6 +265,7 @@ void dongle_service(void)
 
 		note('V', want, (int)v, e);
 		vol_set = want;
+		trim_set = trim;
 	}
 }
 
@@ -320,6 +326,11 @@ void dongle_close(void)
 		req_kind = REQ_NONE;
 		k_sem_give(&req_done);
 	}
+}
+
+void dongle_trim(int half_db)
+{
+	trim_want = half_db;
 }
 
 void dongle_volume(int db)

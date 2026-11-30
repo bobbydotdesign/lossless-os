@@ -6,7 +6,9 @@
  * the remainder carried: 44.1 kHz is 5 or 6) and sends them as one
  * isochronous packet. The samples go as they are, left-justified in the
  * dongle's sample size (16-bit music to a 24-bit setting gets 8 zero bits
- * below): bit-perfect, the volume in the dongle.
+ * below): bit-perfect, the volume in the dongle. A dongle with no volume
+ * of its own gets the player's: the samples scaled (exactly as they are
+ * at the top step with the EQ off).
  *
  * Setting the dongle up (its format, rate, volume) takes control
  * transfers, which only the USB thread makes: the audio and UI threads ask
@@ -16,6 +18,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 #include <errno.h>
+#include <math.h>
 #include <stdio.h>
 #include <string.h>
 #include <zephyr/kernel.h>
@@ -66,6 +69,9 @@ static uint32_t restarts;
 static char stall_report[512];
 static int16_t vol_min, vol_max, vol_res;
 static bool vol_ok;
+/* A dongle with no volume: ours, a gain on the samples (1 << 30 is 1) */
+#define GAIN_ONE (1 << 30)
+static volatile int32_t sw_gain;
 
 /* What happened, in order (the last TRAIL of it), for the log */
 #define TRAIL 96
@@ -118,6 +124,11 @@ static unsigned fill(uint8_t *buf, unsigned max)
 		}
 		uint32_t wl = (uint32_t)l << shift, wr = (uint32_t)r << shift;
 
+		if (sw_gain != GAIN_ONE) {
+			wl = (uint32_t)(int32_t)(((int64_t)(int32_t)wl * sw_gain) >> 30);
+			wr = (uint32_t)(int32_t)(((int64_t)(int32_t)wr * sw_gain) >> 30);
+		}
+
 		for (unsigned b = 0; b < sub; b++)
 			buf[n + b] = (uint8_t)(wl >> (8 * b));
 		for (unsigned b = 0; b < sub; b++)
@@ -147,6 +158,7 @@ int dongle_open(const struct usb_host_device *d)
 		return e;
 	vol_ok = !uac_volume_range(ADDR, &uac, &vol_min, &vol_max, &vol_res) && vol_max > vol_min;
 	vol_set = 1;                     /* set it at the next service */
+	sw_gain = 0;                     /* silent until then, if the volume is ours */
 	vol_sent = restarts = 0;
 	trail_n = 0;
 	note('O', vol_ok ? vol_min : 0, vol_ok ? vol_max : 0, vol_ok ? vol_res : 0);
@@ -236,6 +248,22 @@ void dongle_service(void)
 	}
 	int want = vol_want, trim = trim_want;
 
+	/* no volume of its own: the player's, on the samples. The jack's
+	 * range moved up 2 dB, so the top step is the music as it is */
+	if (!vol_ok && (want != vol_set || trim != trim_set)) {
+		int lo = -H2_AUDIO_ATT_MIN / 2, hi = -H2_AUDIO_ATT_MAX / 2;
+		int db = want < lo ? lo : want > hi ? hi : want;
+		float g_db = (float)(db - hi) + trim * 0.5f;
+
+		if (g_db > 0)
+			g_db = 0;
+		sw_gain = g_db == 0 ? GAIN_ONE : (int32_t)lroundf(GAIN_ONE * powf(10, g_db / 20));
+		note('G', want, (int)lroundf(g_db * 256), 0);
+		vol_set = want;
+		trim_set = trim;
+		return;
+	}
+
 	/* at most every 150 ms, the latest: a fast turn is a few requests (a
 	 * burst of them, 20 in a second, left the Protocol Micro silent until
 	 * unplugged, H2 2026-11-29) */
@@ -293,7 +321,8 @@ static void save_log(void)
 			      vol_min, vol_max, vol_res);
 	n += snprintf(text + n, sizeof(text) - n,
 		      "what happened (ms: O open min max step, S start rate setting result,\n"
-		      "X stop dry played, P pause, V volume dB sent result, R restart):\n");
+		      "X stop dry played, P pause, V volume dB sent result,\n"
+		      "G the player's own volume dB gain(1/256 dB), R restart):\n");
 	unsigned first = trail_n > TRAIL ? trail_n - TRAIL : 0;
 
 	for (unsigned k = first; k < trail_n && n < (int)sizeof(text) - 48; k++) {

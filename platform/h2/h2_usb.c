@@ -1246,6 +1246,15 @@ static void dongle_session(void)
 		usb_host_init((R(HPRT0) >> 17) & 3);
 		err = usb_host_enumerate(&dongle_dev, &step);
 		usb_host_save(&dongle_dev, err, step);
+		/* a full-speed sound card (1000 packets a second, not 8000):
+		 * not played yet. Left unpowered until it's pulled out, so the
+		 * jack carries on and it isn't tried again every few seconds */
+		if (!err && dongle_dev.audio && dongle_dev.speed != 0) {
+			host_off();
+			while (attached())
+				k_msleep(50);
+			return;
+		}
 		if (!err)
 			err = dongle_dev.audio ? dongle_open(&dongle_dev) : -ENOTSUP;
 	}

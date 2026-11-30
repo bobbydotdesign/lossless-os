@@ -51,8 +51,10 @@ To install:
 2. Unzip it. Plug the player in, open the folder the zip made, and copy
    what's inside it (`update.upt` and the `Lossless` folder) to the top of
    the card. Not the folder itself: the player won't look inside it.
-3. Switch the player on while holding Vol+. It does the rest in a few
-   minutes.
+3. Hold the power button to switch the player off.
+4. Hold Vol+ while switching it on. Keep holding when the HiFi Walker logo
+   appears, and let go when the install screen appears. It does the rest
+   in a few minutes.
 
 [docs/install.md](docs/install.md) has the details, and what could go
 wrong, plainly. Read it before you start.

@@ -101,8 +101,10 @@ there that you mean to install.
    (`update.upt` and the `Lossless` folder) to the top level of the card,
    next to your music. Not the unzipped folder itself: the player only
    looks at the top of the card. Eject H2 and unplug.
-4. Switch the player off. Hold **Vol+** while switching it on, until the
-   update starts. Let it finish: the player restarts into Lossless OS.
+4. Hold the power button to switch the player off.
+5. Hold **Vol+** while switching it on. **Keep holding when the HiFi
+   Walker logo appears**, and let go when the install screen appears. Let
+   it finish: the player restarts into Lossless OS.
 
 The first start installs Lossless OS from the `Lossless` folder into the
 card's hidden `.lossless` folder, without asking. It also deletes

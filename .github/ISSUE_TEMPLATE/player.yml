@@ -1,0 +1,23 @@
+name: Another player
+description: A player you'd like Lossless OS on, or are porting it to
+labels: [player]
+body:
+  - type: input
+    id: player
+    attributes:
+      label: The player
+      placeholder: "Brand, model, version"
+    validations:
+      required: true
+  - type: textarea
+    id: inside
+    attributes:
+      label: What's inside, if you know
+      description: Chip, DAC, screen, RAM. docs/players.md and docs/porting.md show what a port needs.
+  - type: dropdown
+    id: help
+    attributes:
+      label: Do you have one to test on?
+      options:
+        - "Yes"
+        - "No"

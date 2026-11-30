@@ -1,0 +1,19 @@
+name: An idea
+description: Something Lossless OS could do, or do better
+labels: [idea]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: The idea
+      description: What you'd like and what it's for. How you'd use it beats how it should be built.
+    validations:
+      required: true
+  - type: dropdown
+    id: help
+    attributes:
+      label: Would you like to work on it?
+      options:
+        - "No, just the idea"
+        - "Yes"
+        - "Maybe, with some pointers"

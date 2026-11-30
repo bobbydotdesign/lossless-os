@@ -1,0 +1,40 @@
+name: Something's wrong
+description: A bug on the player or in the simulator
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: And what you expected instead. A photo of the screen helps a lot.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How to make it happen
+      placeholder: |
+        1. Open Albums
+        2. Hold Play on a song
+        3. ...
+  - type: input
+    id: version
+    attributes:
+      label: Lossless OS version
+      description: Settings > About on the player, or "simulator" and the commit.
+      placeholder: "0.9.2"
+    validations:
+      required: true
+  - type: input
+    id: player
+    attributes:
+      label: Player and original firmware version
+      description: The original firmware's System Settings > About The Player > Version.
+      placeholder: "HiFi Walker H2, V2.3"
+  - type: textarea
+    id: extra
+    attributes:
+      label: Headphones, DAC, card, logs
+      description: |
+        Anything else involved: Bluetooth headphones, a USB-C DAC, the card's size and format.
+        Logs are in the card's hidden `/.lossless/logs/` folder; attach the ones that fit.

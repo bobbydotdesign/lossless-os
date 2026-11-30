@@ -1,0 +1,48 @@
+# The simulator and the tests that need no player, on every push and pull
+# request (the H2 build is release.yml's).
+# SPDX-License-Identifier: Apache-2.0
+name: Checks
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  simulator:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Tools
+        run: brew install ninja sdl2 pkg-config
+
+      - name: LVGL (the one the player uses)
+        run: |
+          git clone -q https://github.com/zephyrproject-rtos/lvgl ../lvgl
+          git -C ../lvgl checkout -q 85aa60d
+
+      - name: Build the simulator
+        run: |
+          cmake -S platform/host -B build/host -G Ninja -DLVGL_DIR=$PWD/../lvgl -DCMAKE_C_FLAGS=-Werror
+          ninja -C build/host
+
+      - name: Start it, open Music, take screenshots
+        run: |
+          printf 'wait 800\ndump\nkey enter\nwait 400\ndump\nkey menu\nwait 400\ndump\nquit\n' > build/smoke.txt
+          LOS_NO_AUDIO=1 ./build/host/los-sim --script build/smoke.txt --name smoke --shots build/shots
+          test -f build/shots/smoke-03.bmp
+
+      - name: Bluetooth stack tests
+        run: make -C lib/lbt/test
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: simulator-screenshots
+          path: build/shots
+          if-no-files-found: ignore

@@ -8,8 +8,9 @@
  *                                in; again: unplug)
  *   los-sim --script FILE        no window: play a button script and save
  *                                screenshots (wait MS, sleep MS (real time),
- *                                key NAME, hold NAME MS, vol DB, usb N (0 out, 1 charger,
- *                                2 computer, 3 eject), dump, quit)
+ *                                key NAME [N], hold NAME MS, vol DB (up or down
+ *                                by), usb N (0 out, 1 charger, 2 computer, 3 eject),
+ *                                card N (0 out, 1 in), dump, quit; docs/simulator.md)
  *
  * Options: --music DIR (library), --assets DIR (fonts), --shots DIR.
  *
@@ -18,6 +19,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/stat.h>
 #include <sys/statvfs.h>
 #include <unistd.h>
 #include <SDL.h>
@@ -106,6 +108,8 @@ static void save_bmp(const char *path)
     }
     int row = (w * 3 + 3) & ~3;
     FILE *f = fopen(path, "wb");
+    if (!f)
+        perror(path);
     if (f) {
         uint8_t hdr[54] = { 'B', 'M' };
         uint32_t size = 54 + row * h;
@@ -299,6 +303,15 @@ int main(int argc, char **argv)
         return run_window();
     /* leave without tearing down: the audio and Bluetooth threads are
      * still running and would trip over freed state */
+    char dir[1024];                    /* the screenshots' folder, made if needed */
+    snprintf(dir, sizeof(dir), "%s", shots_dir);
+    for (char *p = dir + 1; *p; p++)
+        if (*p == '/') {
+            *p = 0;
+            mkdir(dir, 0755);
+            *p = '/';
+        }
+    mkdir(dir, 0755);
     int code = run_script(script, name);
     fflush(stdout);
     fflush(stderr);

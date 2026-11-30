@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Installing or uninstalling
+    url: https://github.com/bobbydotdesign/lossless-os/blob/main/docs/install.md
+    about: The install guide covers checking your player, the risks, and the way back.
+  - name: A player that won't start
+    url: https://github.com/bobbydotdesign/lossless-os/blob/main/docs/rescue.md
+    about: The rescue kit works from USB boot mode, which can't be erased.

@@ -131,7 +131,8 @@ much as I do. Help is very welcome.
   a lot.
 - Made a theme you love? Send it in, with a photo of the player wearing it.
 - Have a player with similar insides? Ports are welcome.
-- Want to write code? [CONTRIBUTING.md](CONTRIBUTING.md) has the how.
+- Want to write code, with an agent or without? [CONTRIBUTING.md](CONTRIBUTING.md)
+  has the how, and [AGENTS.md](AGENTS.md) gives agents what they need.
 
 ## Hacking on it
 
@@ -149,8 +150,10 @@ That LVGL is the same one the player is built with. If you've set up
 Zephyr for the player ([docs/building.md](docs/building.md)), leave out
 the clone and the `-DLVGL_DIR`: it finds it there.
 
-Point it at any folder of music. `tools/sim_library.sh` lays a library out
-the way the player's card has it ([docs/card-layout.md](docs/card-layout.md)).
+Point it at any folder of music. `tools/make_demo_library.sh` makes a
+made-up one, and `tools/sim_library.sh` lays out your own the way the
+player's card has it. [docs/simulator.md](docs/simulator.md) has the rest,
+including scripts that press buttons and take screenshots.
 
 For the real player, start with [docs/building.md](docs/building.md). How
 the H2 works, every register and pin along with where the fact came from,
@@ -179,10 +182,12 @@ make -C lib/lbt/test                         # Bluetooth stack, simulated headph
 tests/audio/check_flac.sh your/*.flac        # every sample against macOS's decoder
 tests/audio/check_aac.sh your/*.flac         # AAC against macOS's decoder, and seeking
 tests/image/check_jpegenc.sh                 # the cover encoder against two JPEG decoders
-tests/install/run.sh                         # the installer's path rules and boot file checks
-tests/install/sim.sh                         # installing, a cut-short update, Uninstall, in the simulator
+tests/install/run.sh                         # the installer's path rules and boot file checks (*)
+tests/install/sim.sh                         # installing, a cut-short update, Uninstall, in the simulator (*)
 tests/stockfw/run.sh V2.3.upt                # finding the Bluetooth patch in HiFi Walker's update file
 ```
+
+(*) These need a build for the H2 first ([docs/building.md](docs/building.md)).
 
 ## What's next
 

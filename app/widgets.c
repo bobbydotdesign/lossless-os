@@ -370,7 +370,10 @@ static void header_show_volume(lv_obj_t *h)
     bool flash = volume.known && volume.flash && !theme.classic;   /* Classic: a line under the bar */
     if (flash && d->shown_db != volume.db) {
         char text[16];
-        snprintf(text, sizeof(text), "%d dB", volume.db);
+        if (volume.db <= volume.min_db)
+            snprintf(text, sizeof(text), "Mute");
+        else
+            snprintf(text, sizeof(text), "%d dB", volume.db);
         dots_set_text(d->level, text);
         lv_obj_align(d->level, LV_ALIGN_CENTER, 0, 1 - LOS_VOLUME_H / 2);
         d->shown_db = volume.db;

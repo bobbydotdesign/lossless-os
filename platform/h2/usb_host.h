@@ -42,6 +42,9 @@ void usb_host_iso_pump(unsigned (*fill)(uint8_t *buf, unsigned max));
 void usb_host_iso_close(void);
 void usb_host_iso_counts(uint32_t *sent, uint32_t *late, uint32_t *errors);
 
+/* The counts and the channels' registers, as text (for the dongle's log) */
+int usb_host_report(char *buf, unsigned n);
+
 /* The descriptors, as text, to /.lossless/logs/usb-host.txt */
 void usb_host_save(const struct usb_host_device *d, int err, int step);
 

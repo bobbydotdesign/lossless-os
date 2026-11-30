@@ -4125,7 +4125,10 @@ static void fx_volume(void)
         lv_obj_set_y(vfx.db, (LOS_H - VP_H) / 2 + 8 + VP_H / 2 - 10);
     }
     char t[16];
-    snprintf(t, sizeof(t), "%d dB", vol.db);
+    if (vol.db <= vol.lo)
+        snprintf(t, sizeof(t), "Mute");
+    else
+        snprintf(t, sizeof(t), "%d dB", vol.db);
     lv_label_set_text(vfx.db, t);
     lv_obj_update_layout(vfx.db);
     int h = (VP_H - 2) * (vol.db - vol.lo) / (vol.hi - vol.lo);
@@ -4937,6 +4940,8 @@ static void volume_watch(lv_timer_t *tm)
         vol.known = los_volume(&vol.db, &vol.lo, &vol.hi);
         if (vol.known && saved.have_volume) {
             vol.db = saved.volume_db < vol.lo ? vol.lo : saved.volume_db > vol.hi ? vol.hi : saved.volume_db;
+            if (vol.db <= vol.lo)
+                vol.db = vol.lo + 1;      /* muted when switched off: back on at the quietest */
             los_volume_set(vol.db);
         }
         if (vol.known)
@@ -5013,8 +5018,8 @@ static void volume_watch(lv_timer_t *tm)
             show();
         }
         break;
-    case BT_ACTION_VOLUME_UP:   los_app_volume(+2); break;
-    case BT_ACTION_VOLUME_DOWN: los_app_volume(-2); break;
+    case BT_ACTION_VOLUME_UP:   los_app_volume(+1); break;
+    case BT_ACTION_VOLUME_DOWN: los_app_volume(-1); break;
     default: break;
     }
     bt_screen_watch();
@@ -6399,7 +6404,7 @@ static void handle_key(uint32_t key)
         return;                  /* the card is on a computer, or out: nothing to play */
     if (dac_mode) {
         if (key == LV_KEY_UP || key == LV_KEY_DOWN)
-            los_app_volume(key == LV_KEY_DOWN ? +2 : -2);   /* clockwise: louder */
+            los_app_volume(key == LV_KEY_DOWN ? +1 : -1);   /* clockwise: louder */
         else if (key == LV_KEY_ESC)
             los_usb_dac(false);                             /* a drive again: charging */
         return;
@@ -6449,7 +6454,7 @@ static void handle_key(uint32_t key)
         if (theme.classic && !((key == LV_KEY_UP || key == LV_KEY_DOWN) && opt.lock_wheel))
             hold_flash();                 /* Classic: "it's on hold" */
         if ((key == LV_KEY_UP || key == LV_KEY_DOWN) && opt.lock_wheel) {
-            los_app_volume(key == LV_KEY_DOWN ? +2 : -2);     /* clockwise: louder, as on Now Playing */
+            los_app_volume(key == LV_KEY_DOWN ? +1 : -1);     /* clockwise: louder, as on Now Playing */
         } else if (key == LV_KEY_ENTER && player.album >= 0) {
             bool was_stopped = player.state == 0;
             player_toggle();
@@ -6485,7 +6490,7 @@ static void handle_key(uint32_t key)
         return;
     enum screen scr = stack[depth - 1].screen;
     if ((key == LV_KEY_UP || key == LV_KEY_DOWN) && np && opt.wheel_volume) {
-        los_app_volume(key == LV_KEY_DOWN ? +2 : -2);     /* clockwise: louder */
+        los_app_volume(key == LV_KEY_DOWN ? +1 : -1);     /* clockwise: louder */
         return;
     }
     if ((key == LV_KEY_UP || key == LV_KEY_DOWN) && np) {

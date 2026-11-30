@@ -303,9 +303,9 @@ static uint32_t silent_start;
 static uint64_t silent_paused_frames;
 static bool paused;
 
-/* Volume, as the player's (2 dB steps, -74 to -2 dB). The player sets it
+/* Volume, as the player's (1 dB steps, -74 to -2 dB, and silence below). The player sets it
  * in the DAC; here the samples are scaled, as the Mac has no other way. */
-#define VOL_MIN (-74)
+#define VOL_MIN (-75)                   /* the lowest step: silence */
 #define VOL_MAX (-2)
 static volatile int volume_db = -20;
 static volatile int32_t gain_q16 = 6554;       /* 10^(-20/20) in 1/65536 */
@@ -315,6 +315,10 @@ static int trim_half;                   /* los_volume_trim */
 static void host_gain(void)
 {
     double db = volume_db + trim_half / 2.0;
+    if (volume_db <= VOL_MIN) {
+        gain_q16 = 0;
+        return;
+    }
     gain_q16 = (int32_t)(SDL_pow(10.0, (db > VOL_MAX ? VOL_MAX : db) / 20.0) * 65536.0);
 }
 

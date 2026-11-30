@@ -226,7 +226,7 @@ static void keys_read(lv_indev_t *indev, lv_indev_data_t *data)
     bool vol = data->key == '+' || data->key == '=' || data->key == '-';
     if (vol && data->state == LV_INDEV_STATE_PRESSED) {
         if (!vol_held)
-            los_app_volume(data->key == '-' ? -2 : +2);
+            los_app_volume(data->key == '-' ? -1 : +1);
         vol_held = true;
     } else
         vol_held = false;

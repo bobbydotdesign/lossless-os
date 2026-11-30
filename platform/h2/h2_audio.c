@@ -129,12 +129,18 @@ static uint64_t wpos, rpos;               /* bytes written, played (absolute) */
 static uint32_t last_off;                 /* where the DMA was, in the ring */
 uint32_t h2_audio_underruns;
 static int volume_att = 80;               /* -40 dB to start: safe */
+static bool muted;                        /* the step below the quietest: silence */
 static int trim_half;                     /* make-up gain on top, 0.5 dB steps (the EQ's) */
 
+/* The step below the quietest, in dB: muted */
+#define MUTE_DB (-H2_AUDIO_ATT_MIN / 2 - 1)
+
 /* What the DAC is set to: the volume, raised by the make-up gain, never
- * past the loudest setting */
+ * past the loudest setting; muted, its own mute (255) */
 static int dac_att(void)
 {
+	if (muted)
+		return 255;
 	int att = volume_att - trim_half;
 
 	return att < H2_AUDIO_ATT_MAX ? H2_AUDIO_ATT_MAX : att;
@@ -594,39 +600,29 @@ void los_audio_stop(void)
 
 /* ---- volume (Vol+ / Vol-) --------------------------------------------------------------- */
 
-void h2_audio_volume_step(int db)
-{
-	k_mutex_lock(&lock, K_FOREVER);
-	volume_att -= db * 2;
-	if (volume_att < H2_AUDIO_ATT_MAX) {
-		volume_att = H2_AUDIO_ATT_MAX;
-	}
-	if (volume_att > H2_AUDIO_ATT_MIN) {
-		volume_att = H2_AUDIO_ATT_MIN;
-	}
-	if (powered && !paused) {
-		dac_volume(dac_att());
-	}
-	dongle_volume(-volume_att / 2);
-	k_mutex_unlock(&lock);
-}
-
 int h2_audio_volume_db(void)
 {
-	return -volume_att / 2;
+	return muted ? MUTE_DB : -volume_att / 2;
 }
 
 void los_volume_set(int db)
 {
 	k_mutex_lock(&lock, K_FOREVER);
 	int att = -db * 2;
+
+	muted = att > H2_AUDIO_ATT_MIN;
 	volume_att = att < H2_AUDIO_ATT_MAX ? H2_AUDIO_ATT_MAX :
 		     att > H2_AUDIO_ATT_MIN ? H2_AUDIO_ATT_MIN : att;
 	if (powered && !paused) {
 		dac_volume(dac_att());
 	}
-	dongle_volume(-volume_att / 2);      /* a USB-C DAC's, if there's one */
+	dongle_volume(muted ? MUTE_DB : -volume_att / 2);   /* a USB-C DAC's, if there's one */
 	k_mutex_unlock(&lock);
+}
+
+void h2_audio_volume_step(int db)
+{
+	los_volume_set(h2_audio_volume_db() + db);
 }
 
 void los_volume_trim(int half_db)
@@ -641,8 +637,8 @@ void los_volume_trim(int half_db)
 
 bool los_volume(int *db, int *min_db, int *max_db)
 {
-	*db = -volume_att / 2;
-	*min_db = -H2_AUDIO_ATT_MIN / 2;
+	*db = h2_audio_volume_db();
+	*min_db = MUTE_DB;                   /* the lowest step is silence */
 	*max_db = -H2_AUDIO_ATT_MAX / 2;
 	return true;
 }

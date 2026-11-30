@@ -722,17 +722,26 @@ bool los_board_key(uint32_t *key, bool *pressed, bool *more)
 		}
 	}
 
-	/* Volume: 2 dB a press, to the app (it sets the DAC, or the
-	 * headphones' own volume over Bluetooth; samples are never scaled) */
+	/* Volume: 1 dB a press (fine enough to set by ear), and held, 1 dB
+	 * every 60 ms after 400 ms, to the app (it sets the DAC, the dongle,
+	 * or the headphones' own volume over Bluetooth; samples are never
+	 * scaled) */
 	static uint32_t vol_was;
+	static int64_t vol_since, vol_last;
 	uint32_t vol = held & (BIT(BTN_VOL_UP) | BIT(BTN_VOL_DOWN));
 	uint32_t pressed_now = vol & ~vol_was;
 	vol_was = vol;
+	if (pressed_now) {
+		vol_since = vol_last = now;
+	} else if (vol && now - vol_since >= 400 && now - vol_last >= 60) {
+		pressed_now = vol;             /* held: again */
+		vol_last = now;
+	}
 	if (pressed_now & BIT(BTN_VOL_UP)) {
-		los_app_volume(+2);
+		los_app_volume(+1);
 	}
 	if (pressed_now & BIT(BTN_VOL_DOWN)) {
-		los_app_volume(-2);
+		los_app_volume(-1);
 	}
 
 	/* Wheel: every WHEEL_STEPS steps is one press and release of up or

@@ -160,13 +160,17 @@ static int out_packet(uint8_t addr, unsigned pid, const void *data, unsigned len
 
 		for (int i = 0; i < 1000 && (R(GNPTXSTS) & 0xffffu) < words; i++)
 			k_busy_wait(5);
-		for (unsigned w = 0; w < words; w++) {
-			uint32_t v = 0;
+		uint32_t v[16] = {0};          /* up to 64 bytes */
 
-			for (unsigned b = 0; b < 4 && w * 4 + b < len; b++)
-				v |= (uint32_t)p[w * 4 + b] << (8 * b);
-			FIFO(CH) = v;
-		}
+		for (unsigned b = 0; b < len && b < sizeof(v); b++)
+			v[b / 4] |= (uint32_t)p[b] << (8 * (b % 4));
+		/* the packet in one go: the audio interrupt writes its own between
+		 * a SETUP's two words otherwise */
+		unsigned key = irq_lock();
+
+		for (unsigned w = 0; w < words; w++)
+			FIFO(CH) = v[w];
+		irq_unlock(key);
 		uint32_t st = 0;
 
 		while (k_uptime_get() < until) {
@@ -242,7 +246,24 @@ static int in_packet(uint8_t addr, unsigned pid, void *buf, unsigned max)
 	}
 }
 
+static uint32_t ctl_count, ctl_errors;
+static int ctl_last_err;
+
+static int control(uint8_t addr, const uint8_t setup[8], void *buf, unsigned len);
+
 int usb_host_control(uint8_t addr, const uint8_t setup[8], void *buf, unsigned len)
+{
+	int e = control(addr, setup, buf, len);
+
+	ctl_count++;
+	if (e < 0) {
+		ctl_errors++;
+		ctl_last_err = e;
+	}
+	return e;
+}
+
+static int control(uint8_t addr, const uint8_t setup[8], void *buf, unsigned len)
 {
 	bool in = setup[0] & 0x80;
 	unsigned want = setup[6] | setup[7] << 8;
@@ -487,6 +508,18 @@ void usb_host_iso_counts(uint32_t *sent, uint32_t *late, uint32_t *errors)
 	*sent = iso.sent;
 	*late = iso.late;
 	*errors = iso.errors;
+}
+
+int usb_host_report(char *buf, unsigned n)
+{
+	return snprintf(buf, n,
+			"control: %u, %u failed, last %d\n"
+			"audio packets: %u sent, %u late, %u errors; channels busy %u %u\n"
+			"channel 1: char %08x int %08x size %08x\nchannel 2: char %08x int %08x size %08x\n"
+			"frame %08x, periodic FIFO %08x, port %08x\n",
+			ctl_count, ctl_errors, ctl_last_err, iso.sent, iso.late, iso.errors,
+			iso.busy[0], iso.busy[1], R(HCCHAR(1)), R(HCINT(1)), R(HCTSIZ(1)),
+			R(HCCHAR(2)), R(HCINT(2)), R(HCTSIZ(2)), R(HFNUM), R(HPTXSTS), R(0x440));
 }
 
 void usb_host_save(const struct usb_host_device *d, int err, int step)

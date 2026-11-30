@@ -67,8 +67,9 @@ void los_usb_audio_pause(bool paused);
 void los_usb_audio_stop(void);
 
 /* The output's volume now and its range, in dB. The platform applies it
- * (on the player, in the DAC: the samples are never scaled). False if
- * there is no volume control. */
+ * (on the player, in the DAC: the samples are never scaled). The lowest,
+ * min_db, is silence (muted), on every output. False if there is no
+ * volume control. */
 bool los_volume(int *db, int *min_db, int *max_db);
 void los_volume_set(int db);
 /* Make-up gain on top of the volume, in 0.5 dB steps, applied by the

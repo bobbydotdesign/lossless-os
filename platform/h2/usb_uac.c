@@ -291,6 +291,21 @@ int uac_set_volume(uint8_t addr, const struct uac_info *u, int16_t db256)
 	return 0;
 }
 
+/* The volume it's at now (its first channel, or the master), in 1/256 dB */
+int uac_get_volume(uint8_t addr, const struct uac_info *u, int16_t *db256)
+{
+	if (!u->fu || (!u->fu_master_vol && !u->fu_ch_vol))
+		return -ENOTSUP;
+	uint8_t b[2];
+	int e = ctl(addr, 0xa1, u->version == 2 ? REQ_CUR : 0x81,
+		    (uint16_t)(CS_VOLUME << 8 | vol_channel(u)), (uint16_t)(u->fu << 8 | u->ac_if), b, 2);
+
+	if (e < 2)
+		return e < 0 ? e : -EIO;
+	*db256 = (int16_t)(b[0] | b[1] << 8);
+	return 0;
+}
+
 int uac_start(uint8_t addr, const struct uac_info *u, const struct uac_alt *a, uint32_t rate)
 {
 	int e = ctl(addr, 0x01, 11, a->alt, u->as_if, NULL, 0);       /* SET_INTERFACE */

@@ -16,6 +16,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 #include <errno.h>
+#include <stdio.h>
 #include <string.h>
 #include <zephyr/kernel.h>
 #include "los_sys.h"
@@ -51,8 +52,40 @@ static unsigned req_rate;
 static int req_result;
 
 static volatile int vol_want = -30, vol_set = 1;   /* dB; vol_set 1: nothing set yet */
+static volatile bool muted;           /* the player's lowest step: silence sent */
+static int64_t vol_at;
+static uint32_t vol_sent;
+
+/* The stream watched: packets stop going out, it starts again (as plugging
+ * it in again would). What happened goes to the log as it's pulled out */
+static uint32_t wd_sent;
+static int64_t wd_since;
+static uint32_t restarts;
+static char stall_report[512];
 static int16_t vol_min, vol_max, vol_res;
 static bool vol_ok;
+
+/* What happened, in order (the last TRAIL of it), for the log */
+#define TRAIL 96
+static struct ev {
+	uint32_t ms;
+	char kind;
+	int a, b, c;
+} trail[TRAIL];
+static unsigned trail_n;              /* events since it was plugged in */
+
+static void note(char kind, int a, int b, int c)
+{
+	unsigned key = irq_lock();
+	struct ev *e = &trail[trail_n++ % TRAIL];
+
+	e->ms = k_uptime_get_32();
+	e->kind = kind;
+	e->a = a;
+	e->b = b;
+	e->c = c;
+	irq_unlock(key);
+}
 
 /* ---- the interrupt ---- */
 
@@ -76,6 +109,8 @@ static unsigned fill(uint8_t *buf, unsigned max)
 			r = ring[at + 1];
 			rpos = rpos + 1;
 			taken++;
+			if (muted)
+				l = r = 0;    /* still played through: time goes on */
 		} else if (!paused) {
 			underruns++;
 		}
@@ -110,6 +145,9 @@ int dongle_open(const struct usb_host_device *d)
 		return e;
 	vol_ok = !uac_volume_range(ADDR, &uac, &vol_min, &vol_max, &vol_res) && vol_max > vol_min;
 	vol_set = 1;                     /* set it at the next service */
+	vol_sent = restarts = 0;
+	trail_n = 0;
+	note('O', vol_ok ? vol_min : 0, vol_ok ? vol_max : 0, vol_ok ? vol_res : 0);
 	strncpy(name, d->product[0] ? d->product : "USB DAC", sizeof(name) - 1);
 	name[sizeof(name) - 1] = 0;
 	running = paused = false;
@@ -126,11 +164,30 @@ static void stream_off(void)
 	usb_host_iso_close();
 }
 
+/* The same stream set up again (its interface, rate, channels), the ring
+ * and what's queued in it kept */
+static void stream_restart(void)
+{
+	running = false;
+	k_busy_wait(300);
+	usb_host_iso_close();
+	uac_stop(ADDR, &uac);
+	int e = uac_start(ADDR, &uac, alt, rate);
+
+	note('R', (int)rate, alt->alt, e);
+	if (e)
+		return;
+	acc = 0;
+	usb_host_iso_open(ADDR, alt->ep, alt->mps);
+	running = true;
+}
+
 static int stream_on(const struct uac_alt *a, unsigned r)
 {
 	stream_off();
 	int e = uac_start(ADDR, &uac, a, r);
 
+	note('S', (int)r, a->alt, e);
 	if (e)
 		return e;
 	alt = a;
@@ -153,15 +210,36 @@ void dongle_service(void)
 	if (kind != REQ_NONE) {
 		req_result = kind == REQ_START ? stream_on(req_alt, req_rate) : 0;
 		if (kind == REQ_STOP) {
+			note('X', (int)underruns, (int)(taken & 0x7fffffff), 0);
 			stream_off();
 			uac_stop(ADDR, &uac);
 		}
 		req_kind = REQ_NONE;
 		k_sem_give(&req_done);
 	}
+	if (running) {                   /* packets still going out? */
+		uint32_t sent, late, errs;
+
+		usb_host_iso_counts(&sent, &late, &errs);
+		if (sent != wd_sent) {
+			wd_sent = sent;
+			wd_since = k_uptime_get();
+		} else if (k_uptime_get() - wd_since > 50) {
+			if (!restarts)
+				usb_host_report(stall_report, sizeof(stall_report));
+			restarts++;
+			stream_restart();
+			wd_since = k_uptime_get();
+		}
+	}
 	int want = vol_want;
 
-	if (vol_ok && want != vol_set) {
+	/* at most every 150 ms, the latest: a fast turn is a few requests (a
+	 * burst of them, 20 in a second, left the Protocol Micro silent until
+	 * unplugged, H2 2026-11-29) */
+	if (vol_ok && want != vol_set && k_uptime_get() - vol_at >= 150) {
+		vol_at = k_uptime_get();
+		vol_sent++;
 		/* the player's range (the jack's: -74 to -2 dB) spread over the
 		 * dongle's whole range, so every step is heard and the top is
 		 * the dongle's loudest; in its own steps, from its lowest */
@@ -170,16 +248,72 @@ void dongle_service(void)
 		int32_t span = (int32_t)vol_max - vol_min;
 		int32_t v = vol_min + span * (db - lo) / (hi - lo);
 
+		int32_t step = vol_res > 0 ? vol_res : 256;
+
 		if (vol_res > 0)
 			v = vol_min + (v - vol_min) / vol_res * vol_res;
-		uac_set_volume(ADDR, &uac, (int16_t)v);
+		/* never its very lowest: dongles can take that as off and stay
+		 * silent until the stream starts again (unplugged), H2 2026-11-29 */
+		if (v < vol_min + step && vol_min + step <= vol_max)
+			v = vol_min + step;
+		int e = uac_set_volume(ADDR, &uac, (int16_t)v);
+
+		note('V', want, (int)v, e);
 		vol_set = want;
 	}
+}
+
+/* What happened, added to /.lossless/logs/usb-dongle.txt (started again
+ * once it's big) */
+#define LOG_PATH "/SD:/.lossless/logs/usb-dongle.txt"
+
+static void save_log(void)
+{
+	static char text[1600 + TRAIL * 40];
+	int n = snprintf(text, sizeof(text), "\n==== unplugged at %us ====\n",
+			 k_uptime_get_32() / 1000);
+
+	n += snprintf(text + n, sizeof(text) - n,
+			 "%s\nplaying %u Hz, %u bits in, setting %u (%u bytes, %u bits)\n"
+			 "volume requests %u, restarts %u, ring ran dry %u frames\n",
+			 name, rate, in_bits, alt ? alt->alt : 0, alt ? alt->subslot : 0,
+			 alt ? alt->bits : 0, vol_sent, restarts, underruns);
+
+	n += usb_host_report(text + n, sizeof(text) - n);
+	if (restarts && n < (int)sizeof(text) - 32)
+		n += snprintf(text + n, sizeof(text) - n, "at the first stop:\n%s", stall_report);
+	if (vol_ok)
+		n += snprintf(text + n, sizeof(text) - n, "volume range %d to %d, step %d (1/256 dB)\n",
+			      vol_min, vol_max, vol_res);
+	n += snprintf(text + n, sizeof(text) - n,
+		      "what happened (ms: O open min max step, S start rate setting result,\n"
+		      "X stop dry played, P pause, V volume dB sent result, R restart):\n");
+	unsigned first = trail_n > TRAIL ? trail_n - TRAIL : 0;
+
+	for (unsigned k = first; k < trail_n && n < (int)sizeof(text) - 48; k++) {
+		const struct ev *e = &trail[k % TRAIL];
+
+		n += snprintf(text + n, sizeof(text) - n, "%u %c %d %d %d\n", e->ms, e->kind, e->a,
+			      e->b, e->c);
+	}
+	los_mkdir("/SD:/.lossless");
+	los_mkdir("/SD:/.lossless/logs");
+	void *f = los_file_open(LOG_PATH);
+
+	if (f) {
+		uint64_t size = los_file_size(f);
+
+		los_file_close(f);
+		if (size > 64 * 1024)
+			los_file_remove(LOG_PATH);
+	}
+	los_file_append(LOG_PATH, text, (size_t)n);
 }
 
 void dongle_close(void)
 {
 	ready = false;
+	save_log();
 	stream_off();
 	if (req_kind != REQ_NONE) {
 		req_result = -ENODEV;
@@ -190,6 +324,11 @@ void dongle_close(void)
 
 void dongle_volume(int db)
 {
+	/* below the jack's quietest: silence, the dongle left as it is (it may
+	 * have no mute of its own) */
+	muted = db < -H2_AUDIO_ATT_MIN / 2;
+	if (muted)
+		return;
 	vol_want = db;
 }
 
@@ -292,6 +431,8 @@ uint64_t los_usb_audio_played(void)
 
 void los_usb_audio_pause(bool p)
 {
+	if (p != paused)
+		note('P', p, 0, 0);
 	paused = p;
 }
 

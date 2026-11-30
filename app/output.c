@@ -461,6 +461,9 @@ bool output_bluetooth_read(int16_t *pcm, int frames)
     if (n < (uint32_t)frames)
         memset(pcm + n * 2, 0, (size_t)(frames - (int)n) * 2 * sizeof(int16_t));
     __atomic_store_n(&rpos, r, __ATOMIC_RELEASE);
+    int db, lo, hi;
+    if (los_volume(&db, &lo, &hi) && db <= lo)      /* muted: silence, still played through */
+        memset(pcm, 0, (size_t)n * 2 * sizeof(int16_t));
     return true;
 }
 

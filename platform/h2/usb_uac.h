@@ -51,6 +51,7 @@ int uac_get_rates(uint8_t addr, struct uac_info *u);
 int uac_volume_range(uint8_t addr, const struct uac_info *u, int16_t *min, int16_t *max,
 		     int16_t *res);
 int uac_set_volume(uint8_t addr, const struct uac_info *u, int16_t db256);
+int uac_get_volume(uint8_t addr, const struct uac_info *u, int16_t *db256);
 int uac_start(uint8_t addr, const struct uac_info *u, const struct uac_alt *a, uint32_t rate);
 int uac_stop(uint8_t addr, const struct uac_info *u);
 

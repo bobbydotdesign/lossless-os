@@ -372,10 +372,11 @@ int usb_host_enumerate(struct usb_host_device *d, int *step)
 
 /* ---- isochronous OUT ----
  *
- * Two channels, one for even microframes and one for odd, so the next
- * packet is always queued while one goes out. Each packet is queued for a
- * microframe number of its own, in order; one that comes too late moves
- * on to the next microframe (a gap the device hears, counted as late). */
+ * Two channels, one for even microframes and one for odd: while one
+ * packet goes out, the next is queued for the microframe after, and only
+ * that one (pumped every few tens of microseconds, it's never far off).
+ * One that comes too late moves on to the next microframe (a gap the
+ * device hears, counted as late). */
 
 #define HFNUM      0x408
 #define HPTXSTS    0x410
@@ -449,7 +450,13 @@ void usb_host_iso_pump(unsigned (*fill)(uint8_t *buf, unsigned max))
 		if (ahead == 0 || ahead > FRAME_MASK / 2) {
 			iso.late++;                     /* missed it: the next microframe */
 			iso.next = (now + 1) & FRAME_MASK;
+			ahead = 1;
 		}
+		/* only ever for the very next microframe: a channel set for the
+		 * parity of the one in progress is tried in it, too late (a frame
+		 * overrun), H2 2026-11-29 */
+		if (ahead != 1)
+			break;
 		int k = (iso.next & 1) ? 1 : 0;        /* odd frames on channel 2, even on 1 */
 
 		if (iso.busy[k])

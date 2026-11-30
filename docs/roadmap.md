@@ -96,6 +96,13 @@ and 0.9.2 after it.
    the player's own factory bootloader (the start of its flash, about
    350 KB) to the card, and uninstalling puts that back. Only HiFi
    Walker's bootloader is replaced on install, so it's all that's needed
+6. A Low / High gain setting, as the original firmware has. First, find
+   out what the original's changes (the headphone amp, the DAC chip or the
+   samples) and whether it reaches a USB-C DAC, and measure both settings.
+   Low is the default and as loud as now. High is only ever the
+   listener's choice, and turning it on never makes the music jump in
+   volume. It mustn't clip, and if it has to change the samples, it's off
+   by default and says so on screen
 
 ## After version 1
 

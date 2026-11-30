@@ -71,7 +71,7 @@ static int16_t vol_min, vol_max, vol_res;
 static bool vol_ok;
 /* A dongle with no volume: ours, a gain on the samples (1 << 30 is 1) */
 #define GAIN_ONE (1 << 30)
-static volatile int32_t sw_gain;
+static volatile int32_t sw_gain = GAIN_ONE;
 
 /* What happened, in order (the last TRAIL of it), for the log */
 #define TRAIL 96
@@ -158,7 +158,9 @@ int dongle_open(const struct usb_host_device *d)
 		return e;
 	vol_ok = !uac_volume_range(ADDR, &uac, &vol_min, &vol_max, &vol_res) && vol_max > vol_min;
 	vol_set = 1;                     /* set it at the next service */
-	sw_gain = 0;                     /* silent until then, if the volume is ours */
+	/* the dongle's own volume: the samples as they are. Ours: silent
+	 * until the next service sets it */
+	sw_gain = vol_ok ? GAIN_ONE : 0;
 	vol_sent = restarts = 0;
 	trail_n = 0;
 	note('O', vol_ok ? vol_min : 0, vol_ok ? vol_max : 0, vol_ok ? vol_res : 0);

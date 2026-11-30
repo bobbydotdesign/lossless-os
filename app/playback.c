@@ -177,6 +177,26 @@ static bool next_file(void)
     return true;
 }
 
+/* The output started again (the EQ on or off, Bluetooth or a USB-C DAC
+ * coming or going) and dropped what it had queued, up to a second or so:
+ * back to what was heard, as a seek, so none of the song is skipped. Not
+ * in the moment the next file (gapless) is heard and the UI hasn't taken
+ * it yet: that one skips. */
+static void rewind_if_restarted(void)
+{
+    if (!output_take_restart())
+        return;
+    uint64_t played = output_played();
+    los_lock();
+    if (shared.req == REQ_NONE && shared.rate &&
+        !(shared.boundary_set && played >= shared.boundary)) {
+        int64_t at = shared.base + (int64_t)played;
+        shared.req = REQ_SEEK;
+        shared.seek_frame = at > 0 ? (uint64_t)at : 0;
+    }
+    los_unlock();
+}
+
 /* One pass: decode a chunk if needed, hand over what the output takes.
  * Returns true if it did something (else the thread naps). */
 static bool feed(void)
@@ -185,6 +205,7 @@ static bool feed(void)
         return false;
     if (draining) {
         output_write(NULL, 0);               /* what the EQ still holds */
+        rewind_if_restarted();
         if (output_played() >= written)
             finish(true);
         return false;
@@ -207,6 +228,7 @@ static bool feed(void)
     size_t took = output_write(chunk + chunk_used * src.channels, chunk_frames - chunk_used);
     chunk_used += took;
     written += took;
+    rewind_if_restarted();
     return took > 0;
 }
 

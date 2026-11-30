@@ -22,6 +22,10 @@
 bool output_start(unsigned rate, unsigned bits, unsigned channels);
 size_t output_write(const int32_t *frames, size_t count);   /* taken, never blocks */
 uint64_t output_played(void);    /* frames heard since start (any thread) */
+/* True once after the output started again mid-song (the EQ on or off, a
+ * switch to or from Bluetooth or a USB-C DAC): what it had queued, not yet
+ * heard, is gone. The audio thread's */
+bool output_take_restart(void);
 void output_pause(bool paused);
 void output_stop(void);
 

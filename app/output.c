@@ -43,6 +43,7 @@ static bool started, paused;
 static unsigned rate, bits, channels;
 static unsigned out_bits;               /* to the output: bits as they are, or 24 with EQ */
 static uint64_t base;                   /* frames heard on earlier outputs */
+static bool restarted;                  /* started again mid-song: output_take_restart */
 
 /* EQ: asked for by the UI (los_lock), followed on the audio thread */
 static struct { bool on; int gains[EQ_BANDS]; unsigned seq; } eq_wanted;
@@ -233,6 +234,7 @@ static void follow_bluetooth(void)
         bt_rate = want_rate;
         los_unlock();
         open_target();
+        restarted = true;
     } else {
         los_lock();
         target = want;
@@ -266,6 +268,7 @@ static void follow_eq(void)
         if (on)
             eq_setup(&eq, gains, rate, channels);
         open_target();
+        restarted = true;
         return;
     }
     eq_on = on;
@@ -404,6 +407,13 @@ size_t output_write(const int32_t *frames, size_t count)
     eq_len = n;
     eq_used = target_write(eqbuf, n);
     return n;
+}
+
+bool output_take_restart(void)
+{
+    bool r = restarted;
+    restarted = false;
+    return r;
 }
 
 uint64_t output_played(void)

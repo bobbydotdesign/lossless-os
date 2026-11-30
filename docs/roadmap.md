@@ -78,7 +78,13 @@ after it.
 2. USB DAC tested with Windows and Linux
 3. More H2 versions: V1.9 to V2.2, and the AIGO Eros Q and Surfans F20,
    once their makers' firmware files are checked for the way back
-4. The way back without a download: at its first start, Lossless OS saves
+4. USB-C DACs (dongles) as an output, as the original firmware has: the
+   player powers the dongle and plays through it, bit-perfect, with the
+   volume in the dongle. Any dongle that follows USB Audio Class 1 or 2,
+   not one model. The original firmware's kernel switches the USB
+   controller to host mode when the USB-C chip sees a device, and powers
+   the port from a pin
+5. The way back without a download: at its first start, Lossless OS saves
    the player's own factory bootloader (the start of its flash, about
    350 KB) to the card, and uninstalling puts that back. Only HiFi
    Walker's bootloader is replaced on install, so it's all that's needed
@@ -89,10 +95,6 @@ after it.
   at once (two links in lbt). The jack and headphones together was tried
   and taken out: their delays never quite matched.
 - HE-AAC files
-- USB-C DACs (dongles) as an output: the player powers the dongle and
-  plays through it. The X1000's USB can be a host, and the original
-  firmware's kernel has host mode, the power pin and a USB sound card
-  driver; untried in Lossless OS
 - More players: the Innioasis Y2 and the HiBy R1, then a smaller edition
   for the Fosi Audio DAP Neo ([players.md](players.md)); layouts that fit
   any screen size come first ([porting.md](porting.md))
